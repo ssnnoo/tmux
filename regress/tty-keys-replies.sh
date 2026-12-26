@@ -249,7 +249,7 @@ for name, report in reports:
                         assert run("display-message", "-p", "#{I/f:sync}") == "0", (
                             context, "kitty enabled synchronized updates")
                 if name == "kitty-keys":
-                    assert run("list-clients", "-F", "#{client_key_mode}") == "Kitty 1", (
+                    assert run("list-clients", "-F", "#{client_key_mode}") == "Kitty 5", (
                         context, "keyboard mode not enabled")
                 assert run("show-option", "-gv", "@seen") == (
                     "E" if prefixed else ""), (context, "Escape count")

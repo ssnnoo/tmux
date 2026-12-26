@@ -28,7 +28,7 @@ trap 'exit 1' 1 2 15
 printf '%s\n' 'set -s extended-keys on' >"$CONF"
 $INNER new-session -d -x80 -y24 'sleep 60' || exit 1
 $OUTER new-session -d -x80 -y24 "$INNER attach-session" || exit 1
-wait_for_output 'Kitty 1' $INNER list-clients -F '#{client_key_mode}' ||
+wait_for_output 'Kitty 5' $INNER list-clients -F '#{client_key_mode}' ||
 	exit 1
 
 # Capture a wire key followed by a marker, so dropped keys also fail.

@@ -80,10 +80,10 @@ $M new-session -d -x80 -y24 -s kitty || exit 1
 $M new-session -d -x80 -y24 -s csiu || exit 1
 $KA new-session -d -x80 -y24 "$M attach-session -t kitty" || exit 1
 $UA new-session -d -x80 -y24 "$M attach-session -t csiu" || exit 1
-wait_for_mode "$KA" 'Kitty 1' || exit 1
+wait_for_mode "$KA" 'Kitty 5' || exit 1
 
 # Each client must report the protocol its own terminal negotiated.
-wait_for_client_mode "$M" kitty 'Kitty 1' || exit 1
+wait_for_client_mode "$M" kitty 'Kitty 5' || exit 1
 wait_for_client_mode "$M" csiu 'Ext' || exit 1
 
 uc=$($M list-clients -F '#{client_name} #{client_session}' |
@@ -98,7 +98,7 @@ $M set-option -g extended-keys off
 wait_for_client_mode "$M" kitty 'VT10x (Kitty)' || exit 1
 wait_for_client_mode "$M" csiu 'VT10x' || exit 1
 $M set-option -g extended-keys on
-wait_for_client_mode "$M" kitty 'Kitty 1' || exit 1
+wait_for_client_mode "$M" kitty 'Kitty 5' || exit 1
 
 $KA kill-server 2>/dev/null
 $UA kill-server 2>/dev/null
@@ -153,7 +153,7 @@ wait_for_client_mode "$PI" '' 'VT10x' || exit 1
 wait_until capture_has 1b5b63 || exit 1
 capture_has 1b5b3f75 && exit 1
 $PI set-option -g extended-keys on
-wait_for_client_mode "$PI" '' 'Kitty 1' || exit 1
+wait_for_client_mode "$PI" '' 'Kitty 5' || exit 1
 wait_until capture_has 1b5b3f75 || exit 1
 
 exit 0

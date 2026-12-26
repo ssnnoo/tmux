@@ -94,13 +94,13 @@ for case in ("detect", "enable-later", "disabled", "forced"):
         else:
             os.write(fd, b"\033[?8u\033[?65;4c")
         wait_for(primary_da_applied)
-        wanted = "Ext" if case == "disabled" else "Kitty 1"
+        wanted = "Ext" if case == "disabled" else "Kitty 5"
         wait_for(lambda: mode() == wanted)
         if case == "disabled":
-            assert b"\033[>1u" not in output, (case, "unexpected push")
+            assert b"\033[>5u" not in output, (case, "unexpected push")
         else:
-            wait_for(lambda: b"\033[>1u" in output)
-            assert output.count(b"\033[>1u") == 1, (case, "extra push")
+            wait_for(lambda: b"\033[>5u" in output)
+            assert output.count(b"\033[>5u") == 1, (case, "extra push")
 
             # Turning the option off pops the terminal's saved mode once.
             output.clear()
@@ -110,8 +110,8 @@ for case in ("detect", "enable-later", "disabled", "forced"):
             assert output.count(b"\033[<u") == 1, (case, "extra pop")
             output.clear()
             run("set-option", "-s", "extended-keys", "on")
-            wait_for(lambda: mode() == "Kitty 1")
-            wait_for(lambda: b"\033[>1u" in output)
+            wait_for(lambda: mode() == "Kitty 5")
+            wait_for(lambda: b"\033[>5u" in output)
             assert b"\033[?u" not in output, (case, "repeated probe")
 
         # Detach restores the terminal's mode and leaves the session alive.

@@ -29,7 +29,7 @@ printf '%s\n' 'set -s extended-keys on' \
     'set -g assume-paste-time 0' 'set -s escape-time 60000' >"$CONF"
 $INNER new-session -d -x80 -y24 'sleep 60' || exit 1
 $OUTER new-session -d -x80 -y24 "$INNER attach-session" || exit 1
-wait_for_output 'Kitty 1' $INNER list-clients -F '#{client_key_mode}' ||
+wait_for_output 'Kitty 5' $INNER list-clients -F '#{client_key_mode}' ||
 	exit 1
 $INNER bind-key -n '\;' set-option -g @reply-key yes || exit 1
 

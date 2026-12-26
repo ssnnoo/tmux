@@ -122,6 +122,9 @@ CHANGES FROM 3.7c TO 3.8
   tmux may ask for either the Kitty protocol or modifyOtherKeys and get keys
   in the form they asked for. The Kitty protocol can report the Super and
   Hyper modifiers (key name prefixes s- and H-).
+  The disambiguate, alternate keys, report-all and associated text
+  enhancements are supported. tmux always requests alternate keys from the
+  terminal so that, for example, Meta-Shift-comma can be bound as M-<.
 
 * Add a client_key_mode format giving the extended key reporting mode in
   use for a client, alongside the existing pane_key_mode for a pane.

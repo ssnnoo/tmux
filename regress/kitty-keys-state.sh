@@ -45,7 +45,7 @@ check_reply()
 # Replace, enable and disable flags without changing saved entries.
 check_reply '\033[=1u\033[=8;2u\033[?u\033[=1;3u\033[?u' \
     1b5b3f39751b5b3f3875
-check_reply '\033[=31u\033[?u' 1b5b3f3975
+check_reply '\033[=31u\033[?u' 1b5b3f323975
 check_reply '\033[=8u\033[=1;0u\033[?u' 1b5b3f3875
 check_reply '\033[=8u\033[=1;4u\033[?u' 1b5b3f3875
 

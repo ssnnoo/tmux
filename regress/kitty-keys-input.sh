@@ -55,7 +55,7 @@ assert_key()
 }
 
 # The inner tmux must detect the outer one and push its flags.
-if ! wait_for_mode 'Kitty 1'; then
+if ! wait_for_mode 'Kitty 5'; then
 	echo "[FAIL] inner tmux did not enable the Kitty protocol"
 	exit 1
 fi
@@ -99,8 +99,13 @@ assert_key 'Escape [57399;5u' 'C-KP0'
 assert_key 'Escape [233;5u' 'C-é'
 assert_key 'Escape [128512;5u' 'C-😀'
 
-# The alternate key and associated text fields are not requested but must be
-# ignored if a terminal sends them anyway.
+# Use the shifted key with Shift alone or Shift and Meta.
+# With Control, keep the base key and the Shift modifier.
+assert_key 'Escape [44:60;4u' 'M-<'
+assert_key 'Escape [44:60;2u' '<'
+assert_key 'Escape [44:60;6u' 'C-S-,'
+
+# The base layout key and associated text fields are ignored.
 assert_key 'Escape [97:65;2u' 'A'
 assert_key 'Escape [97:65:97;5u' 'C-a'
 assert_key 'Escape [97;5;97u' 'C-a'
@@ -121,17 +126,42 @@ assert_key 'Escape [57364u Escape [98;5u' 'C-b'
 # The Meta modifier bit is not representable and is dropped.
 assert_key 'Escape [97;33u Escape [98;5u' 'C-b'
 
-# Lock modifiers are ignored rather than dropping the key.
-assert_key 'Escape [97;65u' 'a'
+# Caps Lock makes an ASCII letter upper case; Num Lock is ignored.
+assert_key 'Escape [97;65u' 'A'
 assert_key 'Escape [97;129u' 'a'
 
 # Shifted letters also match ordinary bindings while report-all is active.
 $TMUX2 respawn-pane -k \
     "stty raw -echo; printf '\033[>9u'; exec cat" || exit 1
-wait_for_mode 'Kitty 9' || exit 1
+wait_for_mode 'Kitty 13' || exit 1
 $TMUX2 bind-key -n A set-option -g @uppercase yes || exit 1
 $TMUX send-keys -H 1b 5b 39 37 3b 32 75 || exit 1
 wait_for_output yes $TMUX2 show-option -gqv @uppercase || exit 1
+
+# Pass on both comma and < if the application requests alternate keys.
+# Without the Kitty protocol, send Escape followed by <.
+OUT=$(mktemp)
+$TMUX2 respawn-pane -k \
+    "stty raw -echo; printf '\033[>5u'; dd bs=1 count=10 2>/dev/null | od -An -v -t x1 >'$OUT'; sleep 5" || exit 1
+wait_for_output 'Kitty 5' $TMUX2 display-message -pt: '#{pane_key_mode}' ||
+    exit 1
+$TMUX send-keys -H 1b 5b 34 34 3a 36 30 3b 34 75 || exit 1
+wait_until test -s "$OUT" || exit 1
+if [ "$(tr -d ' \n' <"$OUT")" != 1b5b34343a36303b3475 ]; then
+	echo "[FAIL] alternate key not passed on (got '$(cat "$OUT")')"
+	exit_status=1
+fi
+: >"$OUT"
+$TMUX2 respawn-pane -k \
+    "stty raw -echo; $TMUX2 wait-for -S ready; dd bs=1 count=2 2>/dev/null | od -An -v -t x1 >'$OUT'; sleep 5" || exit 1
+$TMUX2 wait-for ready || exit 1
+$TMUX send-keys -H 1b 5b 34 34 3a 36 30 3b 34 75 || exit 1
+wait_until test -s "$OUT" || exit 1
+if [ "$(tr -d ' \n' <"$OUT")" != 1b3c ]; then
+	echo "[FAIL] shifted key not sent as Meta-< (got '$(cat "$OUT")')"
+	exit_status=1
+fi
+rm -f "$OUT"
 
 # Preserve an Escape preceding an unmodified Kitty Escape key.
 $TMUX2 set-option -g assume-paste-time 0 || exit 1

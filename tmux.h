@@ -851,8 +851,11 @@ enum tty_code_code {
 
 /* Supported Kitty keyboard protocol flags. */
 #define KITTY_KEY_DISAMBIGUATE 0x1
+#define KITTY_KEY_ALTERNATE 0x4
 #define KITTY_KEY_REPORT_ALL 0x8
-#define KITTY_KEY_SUPPORTED (KITTY_KEY_DISAMBIGUATE|KITTY_KEY_REPORT_ALL)
+#define KITTY_KEY_TEXT 0x10
+#define KITTY_KEY_SUPPORTED (KITTY_KEY_DISAMBIGUATE|KITTY_KEY_ALTERNATE| \
+	KITTY_KEY_REPORT_ALL|KITTY_KEY_TEXT)
 
 /* Actions in a Kitty keyboard mode request. */
 enum kitty_key_action {
@@ -3746,6 +3749,8 @@ void	 input_kitty_alternate_off(struct screen *);
 void	 input_kitty_set(struct screen *, u_int, enum kitty_key_action);
 void	 input_kitty_push(struct screen *, u_int);
 void	 input_kitty_pop(struct screen *, u_int);
+void	 input_kitty_add_shifted(u_int, u_int);
+void	 input_kitty_remove_shifted(u_int);
 int	 input_key_kitty(struct screen *, struct bufferevent *, key_code);
 
 /* colour.c */

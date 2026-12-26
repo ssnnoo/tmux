@@ -173,5 +173,14 @@ $TMUX send-keys -t: -l x || exit 1
 wait_for_capture || exit 1
 check_output 78
 
+# A and M-A include the shifted key. Only a and A include associated text.
+: >"$OUT"
+$TMUX respawn-pane -k -t: \
+    "stty raw -echo; printf '\033[>29u'; dd bs=1 count=32 2>/dev/null | od -An -v -t x1 >'$OUT'; sleep 5" || exit 1
+wait_for_mode 'Kitty 29' || exit 1
+$TMUX send-keys -t: a A M-A || exit 1
+wait_for_capture || exit 1
+check_output 1b5b39373b3b3937751b5b39373a36353b323b3635751b5b39373a36353b3475
+
 $TMUX kill-server 2>/dev/null
 exit 0

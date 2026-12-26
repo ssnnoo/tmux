@@ -144,6 +144,85 @@ static const struct input_kitty_key input_kitty_keys[] = {
 	{ KEYC_ISO_LEVEL5_SHIFT, 57454, 'u' }
 };
 
+/*
+ * A tmux key code cannot hold both the base and shifted keys. Save the
+ * pairs reported by the terminal so both can be sent to applications.
+ */
+struct input_kitty_shifted {
+	u_int	base;
+	u_int	shifted;
+};
+#define INPUT_KITTY_SHIFTED_MAX 256
+static struct input_kitty_shifted input_kitty_shifted[INPUT_KITTY_SHIFTED_MAX];
+static u_int	input_kitty_nshifted;
+
+/* Remove the entry for a shifted key. */
+void
+input_kitty_remove_shifted(u_int shifted)
+{
+	struct input_kitty_shifted	*iks;
+	u_int				 i;
+
+	for (i = 0; i < input_kitty_nshifted; i++) {
+		iks = &input_kitty_shifted[i];
+		if (iks->shifted != shifted)
+			continue;
+		input_kitty_nshifted--;
+		*iks = input_kitty_shifted[input_kitty_nshifted];
+		return;
+	}
+}
+
+/* Remember the shifted form of a key. */
+void
+input_kitty_add_shifted(u_int base, u_int shifted)
+{
+	struct input_kitty_shifted	*iks;
+	u_int				 i;
+
+	input_kitty_remove_shifted(shifted);
+	for (i = 0; i < input_kitty_nshifted; i++) {
+		iks = &input_kitty_shifted[i];
+		if (iks->base == base) {
+			iks->shifted = shifted;
+			return;
+		}
+	}
+	if (input_kitty_nshifted == INPUT_KITTY_SHIFTED_MAX)
+		return;
+	iks = &input_kitty_shifted[input_kitty_nshifted++];
+	iks->base = base;
+	iks->shifted = shifted;
+}
+
+/* Find the shifted form of a key. */
+static u_int
+input_kitty_get_shifted(u_int base)
+{
+	u_int	i;
+
+	if (base >= 'a' && base <= 'z')
+		return (base - 'a' + 'A');
+	for (i = 0; i < input_kitty_nshifted; i++) {
+		if (input_kitty_shifted[i].base == base)
+			return (input_kitty_shifted[i].shifted);
+	}
+	return (0);
+}
+
+/* Find the base key for a shifted key. */
+static u_int
+input_kitty_get_base(u_int shifted)
+{
+	u_int	i;
+
+	for (i = 0; i < input_kitty_nshifted; i++) {
+		if (input_kitty_shifted[i].shifted == shifted)
+			return (input_kitty_shifted[i].base);
+	}
+	return (0);
+}
+
 /* Clear the active screen keyboard mode and saved flags. */
 void
 input_kitty_reset(struct screen *s)
@@ -247,10 +326,11 @@ input_key_kitty(struct screen *s, struct bufferevent *bev, key_code key)
 	key_code				 modifiers, onlykey;
 	u_int				 flags, number, modifier;
 	char				 tmp[64];
+	u_int				 base, shifted = 0, text = 0;
 	size_t				 size;
 
 	flags = s->kitty_keys.flags & KITTY_KEY_SUPPORTED;
-	if (flags == 0)
+	if ((flags & (KITTY_KEY_DISAMBIGUATE|KITTY_KEY_REPORT_ALL)) == 0)
 		return (-1);
 	if ((key & KEYC_MASK_KEY) == KEYC_BTAB)
 		key = C0_HT|(key & ~KEYC_MASK_KEY)|KEYC_SHIFT;
@@ -309,8 +389,44 @@ input_key_kitty(struct screen *s, struct bufferevent *bev, key_code key)
 		key |= KEYC_SHIFT;
 	}
 
+	/* Find the base and shifted keys. */
+	if (key & KEYC_SHIFT)
+		shifted = input_kitty_get_shifted(number);
+	else if ((base = input_kitty_get_base(number)) != 0) {
+		shifted = number;
+		number = base;
+		key |= KEYC_SHIFT;
+	}
+
+	/* Include text only for keys with no modifier other than Shift. */
+	modifiers = key &
+	    (KEYC_SHIFT|KEYC_META|KEYC_CTRL|KEYC_SUPER|KEYC_HYPER);
+	if ((flags & KITTY_KEY_REPORT_ALL) &&
+	    (flags & KITTY_KEY_TEXT) &&
+	    number >= 0x20 &&
+	    number != 0x7f) {
+		if (modifiers == 0)
+			text = number;
+		else if (modifiers == KEYC_SHIFT)
+			text = shifted;
+	}
+	if (~flags & KITTY_KEY_ALTERNATE)
+		shifted = 0;
+
 	modifier = input_kitty_modifiers(key);
-	if (modifier == 1)
+	if (shifted != 0 && text != 0) {
+		size = xsnprintf(tmp, sizeof tmp, "\033[%u:%u;%u;%uu", number,
+		    shifted, modifier, text);
+	} else if (shifted != 0) {
+		size = xsnprintf(tmp, sizeof tmp, "\033[%u:%u;%uu", number,
+		    shifted, modifier);
+	} else if (text != 0 && modifier == 1) {
+		size = xsnprintf(tmp, sizeof tmp, "\033[%u;;%uu", number,
+		    text);
+	} else if (text != 0) {
+		size = xsnprintf(tmp, sizeof tmp, "\033[%u;%u;%uu", number,
+		    modifier, text);
+	} else if (modifier == 1)
 		size = xsnprintf(tmp, sizeof tmp, "\033[%uu", number);
 	else {
 		size = xsnprintf(tmp, sizeof tmp, "\033[%u;%uu", number,

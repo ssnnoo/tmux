@@ -317,11 +317,19 @@ tty_update_kitty(struct tty *tty, struct screen *s)
 		}
 		return;
 	}
+
+	/*
+	 * Always request alternate keys to get the shifted key.
+	 * The associated text can be derived from the key and modifiers.
+	 */
 	flags = 0;
-	if (s != NULL)
-		flags = s->kitty_keys.flags & KITTY_KEY_SUPPORTED;
+	if (s != NULL) {
+		flags = s->kitty_keys.flags &
+		    (KITTY_KEY_DISAMBIGUATE|KITTY_KEY_REPORT_ALL);
+	}
 	if (flags == 0)
 		flags = KITTY_KEY_DISAMBIGUATE;
+	flags |= KITTY_KEY_ALTERNATE;
 	if ((tty->flags & TTY_KKBPUSHED) == 0) {
 		xsnprintf(buf, sizeof buf, "\033[>%uu", flags);
 		tty_puts(tty, buf);
@@ -344,9 +352,9 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 	size_t		 end;
 	char		 tmp[128], *copy, *field, final;
 	u_int		 number = 0, modifiers = 1, event = 1, value;
-	u_int		 fields = 0;
-	key_code	 nkey, onlykey;
-	int		 result;
+	u_int		 fields = 0, shifted = 0;
+	key_code	 nkey, onlykey, skey;
+	int		 result, text = 0;
 
 	*size = 0;
 	if ((tty->flags & TTY_KKBPUSHED) == 0)
@@ -382,8 +390,8 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 				if (final == 'u')
 					return (-1);
 				number = 1;
-			} else if (tty_kitty_parse_list(field, &number, &value,
-			    3) != 0) {
+			} else if (tty_kitty_parse_list(field, &number,
+			    &shifted, 3) != 0) {
 				return (-1);
 			}
 		} else if (fields == 1) {
@@ -416,6 +424,7 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 			return (-2);
 		} else
 			nkey = uc;
+		text = 1;
 	} else if (nkey == KEYC_UNKNOWN)
 		return (-1);
 
@@ -435,9 +444,34 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 	if (onlykey == C0_HT && (nkey & KEYC_SHIFT))
 		nkey = KEYC_BTAB|(nkey & ~KEYC_MASK_KEY & ~KEYC_SHIFT);
 
-	/* Match shifted ASCII letters to ordinary tmux key bindings. */
+	/* Caps Lock alone makes an ASCII letter upper case, like Shift. */
+	if (text && (modifiers & 64) && (modifiers & ~(2|64|128)) == 0 &&
+	    onlykey >= 'a' && onlykey <= 'z')
+		nkey |= KEYC_SHIFT;
+
+	/* Update the table of shifted keys for input_key_kitty(). */
+	skey = KEYC_NONE;
+	if (text && (~modifiers & 1))
+		input_kitty_remove_shifted(number);
+	else if (text && shifted >= 0x20 && shifted != 0x7f &&
+	    (shifted < 57344 || shifted > 63743) && shifted != number) {
+		input_kitty_add_shifted(number, shifted);
+		if (shifted <= 0x7f)
+			skey = shifted;
+		else if (utf8_fromwc(shifted, &ud) == UTF8_DONE &&
+		    utf8_from_data(&ud, &uc) == UTF8_DONE)
+			skey = uc;
+	}
+
+	/*
+	 * Use the shifted key for key bindings. If the terminal does not
+	 * report it, convert ASCII letters to upper case.
+	 */
 	if ((nkey & (KEYC_MASK_MODIFIERS & ~KEYC_META)) == KEYC_SHIFT) {
-		if (onlykey >= 'a' && onlykey <= 'z') {
+		if (skey != KEYC_NONE) {
+			nkey &= ~(KEYC_MASK_KEY|KEYC_SHIFT);
+			nkey |= skey;
+		} else if (onlykey >= 'a' && onlykey <= 'z') {
 			nkey &= ~(KEYC_MASK_KEY|KEYC_SHIFT);
 			nkey |= onlykey - 'a' + 'A';
 		} else if (onlykey >= 'A' && onlykey <= 'Z')
