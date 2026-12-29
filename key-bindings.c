@@ -201,7 +201,7 @@ key_bindings_get(struct key_table *table, key_code key)
 
 /* Find a binding, falling back to the ordinary keypad equivalent. */
 struct key_binding *
-key_bindings_get_for_key(struct key_table *table, key_code key)
+key_bindings_get_with_fallback(struct key_table *table, key_code key)
 {
 	struct key_binding	*bd;
 	key_code		 standard;
