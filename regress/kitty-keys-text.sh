@@ -11,6 +11,7 @@ command -v python3 >/dev/null || exit 101
 python3 -B - "$TEST_TMUX" <<'PY'
 import fcntl
 import os
+import re
 import select
 import signal
 import struct
@@ -40,14 +41,23 @@ with tempfile.TemporaryDirectory(prefix="tmux-kitty-text-") as directory:
         value = result.stdout.decode().strip()
         return value
 
+    terminal = bytearray()
+
     # Drain terminal output so the attached client cannot block on redraws.
     def pump():
         while select.select([fd], [], [], 0)[0]:
             try:
-                if not os.read(fd, 65536):
+                data = os.read(fd, 65536)
+                if not data:
                     break
+                terminal.extend(data)
             except BlockingIOError:
                 break
+
+    # Read the last keyboard push or set sequence from tmux.
+    def mode():
+        modes = re.findall(rb"\033\[[>=](\d+)u", terminal)
+        return int(modes[-1]) if modes else 0
 
     # Poll observable application or client state while draining the terminal.
     def wait_for(predicate):
@@ -93,8 +103,7 @@ with tempfile.TemporaryDirectory(prefix="tmux-kitty-text-") as directory:
         wait_for(lambda: run("display-message", "-p", "#{pane_title}") ==
                  "ready%du" % index)
         client_flags = flags | 4 if flags & 9 else 5
-        wait_for(lambda: run("list-clients", "-F", "#{client_key_mode}") ==
-                 "Kitty %d" % client_flags)
+        wait_for(lambda: mode() == client_flags)
         send(packet + b"x", fragment)
         wait_for(lambda: output.exists() and
                  output.stat().st_size == len(expected))
@@ -111,8 +120,7 @@ with tempfile.TemporaryDirectory(prefix="tmux-kitty-text-") as directory:
                         struct.pack("HHHH", 24, 80, 0, 0))
             os.execv(sys.argv[1], tmux + ["attach-session"])
         os.set_blocking(fd, False)
-        wait_for(lambda: run("list-clients", "-F", "#{client_key_mode}") ==
-                 "Kitty 5")
+        wait_for(lambda: mode() == 5)
         send(b"\033[?0u\033[?65;4c", 65536)
 
         index = 0

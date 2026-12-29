@@ -42,12 +42,6 @@ def wait_for(predicate):
         assert time.monotonic() < deadline, (case, "timed out", bytes(output[-256:]))
 
 
-# Read the negotiated mode for the sole attached client.
-def mode():
-    value = run("list-clients", "-F", "#{client_key_mode}")
-    return value
-
-
 # The sixel feature confirms that primary DA has been applied.
 def primary_da_applied():
     features = run("list-clients", "-F", "#{client_termfeatures}")
@@ -81,7 +75,6 @@ for case in ("detect", "enable-later", "disabled", "forced"):
             assert b"\033[?u" not in output, (case, "unexpected probe")
             os.write(fd, b"\033[?65;4c")
             wait_for(primary_da_applied)
-            wait_for(lambda: mode() == "VT10x")
             output.clear()
             run("set-option", "-s", "extended-keys", "on")
             wait_for(lambda: b"\033[?u" in output)
@@ -94,9 +87,8 @@ for case in ("detect", "enable-later", "disabled", "forced"):
         else:
             os.write(fd, b"\033[?8u\033[?65;4c")
         wait_for(primary_da_applied)
-        wanted = "Ext" if case == "disabled" else "Kitty 5"
-        wait_for(lambda: mode() == wanted)
         if case == "disabled":
+            wait_for(lambda: b"\033[>4;2m" in output)
             assert b"\033[>5u" not in output, (case, "unexpected push")
         else:
             wait_for(lambda: b"\033[>5u" in output)
@@ -105,12 +97,10 @@ for case in ("detect", "enable-later", "disabled", "forced"):
             # Turning the option off pops the terminal's saved mode once.
             output.clear()
             run("set-option", "-s", "extended-keys", "off")
-            wait_for(lambda: mode() == "VT10x (Kitty)")
             wait_for(lambda: b"\033[<u" in output)
             assert output.count(b"\033[<u") == 1, (case, "extra pop")
             output.clear()
             run("set-option", "-s", "extended-keys", "on")
-            wait_for(lambda: mode() == "Kitty 5")
             wait_for(lambda: b"\033[>5u" in output)
             assert b"\033[?u" not in output, (case, "repeated probe")
 

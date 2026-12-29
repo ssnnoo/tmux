@@ -67,7 +67,7 @@ printf '%s\n' 'set -s extended-keys on' \
     'set -gw remain-on-exit on' >"$CONF"
 $INNER new-session -d -x80 -y24 'sleep 60' || exit 1
 $OUTER new-session -d -x80 -y24 "$INNER attach-session" || exit 1
-wait_for_output 'Kitty 5' $INNER list-clients -F '#{client_key_mode}' ||
+wait_for_output 'Kitty 5' $OUTER display-message -pt: '#{pane_key_mode}' ||
 	exit 1
 
 for mode in legacy native detect; do
@@ -85,8 +85,8 @@ for mode in legacy native detect; do
 		wait_for_output t cat "$DIR/ready" || exit 1
 		wait_for_output 'Kitty 29' $INNER display-message -p \
 		    '#{pane_key_mode}' || exit 1
-		wait_for_output 'Kitty 29' $INNER list-clients \
-		    -F '#{client_key_mode}' || exit 1
+		wait_for_output 'Kitty 29' $OUTER display-message -pt: \
+		    '#{pane_key_mode}' || exit 1
 
 		# Text, shifted Meta punctuation, control keys and composed text.
 		wire='\033[97;;97u\033[97:65;2;65u\033[44:60;4u'

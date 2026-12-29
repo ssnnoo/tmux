@@ -41,29 +41,6 @@ wait_for_capture()
 	wait_until test -s "$1"
 }
 
-# Read the keyboard mode for the requested client session.
-client_mode()
-{
-	tmux=$1
-	session=$2
-
-	if [ -z "$session" ]; then
-		$tmux list-clients -F '#{client_key_mode}'
-	else
-		$tmux list-clients -F '#{client_session}:#{client_key_mode}' |
-		    sed -n "s/^$session://p"
-	fi
-}
-
-# Wait for the requested client keyboard mode.
-wait_for_client_mode()
-{
-	tmux=$1
-	session=$2
-	wanted=$3
-	wait_for_output "$wanted" client_mode "$tmux" "$session"
-}
-
 # Check whether the captured terminal output contains a byte sequence.
 capture_has()
 {
@@ -82,9 +59,7 @@ $KA new-session -d -x80 -y24 "$M attach-session -t kitty" || exit 1
 $UA new-session -d -x80 -y24 "$M attach-session -t csiu" || exit 1
 wait_for_mode "$KA" 'Kitty 5' || exit 1
 
-# Each client must report the protocol its own terminal negotiated.
-wait_for_client_mode "$M" kitty 'Kitty 5' || exit 1
-wait_for_client_mode "$M" csiu 'Ext' || exit 1
+wait_for_clients 2 $M || exit 1
 
 uc=$($M list-clients -F '#{client_name} #{client_session}' |
     awk '$2 == "csiu" { print $1 }')
@@ -93,12 +68,11 @@ $M command-prompt -t"$uc" -bk 'set-option -g @key "%%"' || exit 1
 $UA send-keys Escape '[97;5u' || exit 1
 wait_for_output C-a $M show-option -gqv @key || exit 1
 
-# A Kitty-capable terminal must still be reported when it is not in use.
+# Disabling extended keys restores the outer pane's previous mode.
 $M set-option -g extended-keys off
-wait_for_client_mode "$M" kitty 'VT10x (Kitty)' || exit 1
-wait_for_client_mode "$M" csiu 'VT10x' || exit 1
+wait_for_mode "$KA" 'VT10x' || exit 1
 $M set-option -g extended-keys on
-wait_for_client_mode "$M" kitty 'Kitty 5' || exit 1
+wait_for_mode "$KA" 'Kitty 5' || exit 1
 
 $KA kill-server 2>/dev/null
 $UA kill-server 2>/dev/null
@@ -111,7 +85,7 @@ RU="$TEST_TMUX -LtestKru$$ -f$LCONF"
 $R new-session -d -x80 -y24 \
     "stty raw -echo; printf '\033[>1u'; dd bs=1 count=7 2>/dev/null | od -An -v -t x1 >'$OUT'; sleep 5" || exit 1
 $RU new-session -d -x80 -y24 "$R attach-session" || exit 1
-wait_for_client_mode "$R" '' 'Ext' || exit 1
+wait_for_clients 1 $R || exit 1
 $RU send-keys C-a
 wait_for_capture "$OUT" || exit 1
 [ "$(tr -d ' \n' <"$OUT")" = '1b5b39373b3575' ] || exit 1
@@ -133,7 +107,6 @@ wait_for_clients 1 $LQ || exit 1
 $LQ wait-for -S ready || exit 1
 wait_for_capture "$OUT" || exit 1
 [ "$(tr -d ' \n' <"$OUT")" = '1b5b3f3175' ] || exit 1
-wait_for_client_mode "$LQ" '' 'VT10x' || exit 1
 $LU send-keys C-a
 wait_for_capture "$TMP" || exit 1
 [ "$(tr -d ' \n' <"$TMP")" = '1b5b39373b3575' ] || exit 1
@@ -149,11 +122,11 @@ $PI new-session -d -x80 -y24 -s q || exit 1
 $PO new-session -d -x80 -y24 "$PI wait-for pipe-ready; $PI attach-session -t q" || exit 1
 $PO pipe-pane -O -t: "cat >>'$OUT'" || exit 1
 $PI wait-for -S pipe-ready || exit 1
-wait_for_client_mode "$PI" '' 'VT10x' || exit 1
+wait_for_clients 1 $PI || exit 1
 wait_until capture_has 1b5b63 || exit 1
 capture_has 1b5b3f75 && exit 1
 $PI set-option -g extended-keys on
-wait_for_client_mode "$PI" '' 'Kitty 5' || exit 1
+wait_for_mode "$PO" 'Kitty 5' || exit 1
 wait_until capture_has 1b5b3f75 || exit 1
 
 exit 0

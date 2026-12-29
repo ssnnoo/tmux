@@ -29,7 +29,7 @@ printf '%s\n' 'set -s extended-keys on' \
     'set -g assume-paste-time 0' 'set -s escape-time 60000' >"$CONF"
 $INNER new-session -d -x80 -y24 'sleep 60' || exit 1
 $OUTER new-session -d -x80 -y24 "$INNER attach-session" || exit 1
-wait_for_output 'Kitty 5' $INNER list-clients -F '#{client_key_mode}' ||
+wait_for_output 'Kitty 5' $OUTER display-message -pt: '#{pane_key_mode}' ||
 	exit 1
 
 # Capture one key and an x marker in the application's requested format.
@@ -55,8 +55,8 @@ check_key()
 	    "stty raw -echo; printf '\033[>${flags}u\033]2;ready$key_number\007'; dd bs=1 count=$count 2>/dev/null | od -An -v -t x1 >'$OUT'; sleep 60" || exit 1
 	wait_for_output "ready$key_number" $INNER display-message -p \
 	    '#{pane_title}' || exit 1
-	wait_for_output "Kitty $client_flags" $INNER list-clients \
-	    -F '#{client_key_mode}' || exit 1
+	wait_for_output "Kitty $client_flags" $OUTER display-message -pt: \
+	    '#{pane_key_mode}' || exit 1
 	bytes=$(printf "$wire" | od -An -v -t x1)
 	if [ "$4" = bytewise ]; then
 		for byte in $bytes; do
@@ -130,7 +130,7 @@ wait_for_output right $INNER display-message -pt "$right" \
     '#{pane_title}' || exit 1
 $INNER set-option -w synchronize-panes on || exit 1
 $INNER select-pane -t "$left" || exit 1
-wait_for_output 'Kitty 5' $INNER list-clients -F '#{client_key_mode}' ||
+wait_for_output 'Kitty 5' $OUTER display-message -pt: '#{pane_key_mode}' ||
 	exit 1
 $OUTER send-keys -H 1b 5b 34 34 3a 36 30 3b 34 75 || exit 1
 wait_until test -s "$DIR/left" || exit 1

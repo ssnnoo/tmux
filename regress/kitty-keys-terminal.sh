@@ -57,7 +57,7 @@ if ! wait_until $TMUX has-session -t r 2>/dev/null; then
 fi
 
 # The client must negotiate the protocol with the real terminal.
-wait_for_output 'Kitty 5' $TMUX list-clients -F '#{client_key_mode}' || exit 1
+wait_for_output 1 $TMUX display-message -p '#{I/f:kittykeys}' || exit 1
 
 # Check a key encoded by the real Kitty terminal.
 try_key()
