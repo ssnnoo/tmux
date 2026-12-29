@@ -17,12 +17,10 @@
  */
 
 #include <sys/types.h>
-
 #include <ctype.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "tmux.h"
 
 /* Detect support in the outside terminal and decode its key sequences. */
@@ -167,7 +165,7 @@ static int
 tty_kitty_parse_text(const char *p, const char *end, struct kitty_key *kk)
 {
 	struct utf8_data	ud;
-	u_int		number;
+	u_int			number;
 
 	if (p == end)
 		return (0);
@@ -194,7 +192,7 @@ static int
 tty_kitty_unicode(u_int number, key_code *key)
 {
 	struct utf8_data	 ud;
-	utf8_char	 uc;
+	utf8_char		 uc;
 
 	if (number <= 0x7f)
 		*key = number;

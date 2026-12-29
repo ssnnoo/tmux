@@ -2449,7 +2449,7 @@ window_pane_key(struct window_pane *wp, struct client *c, struct session *s,
     struct winlink *wl, key_code key, struct key_event *event)
 {
 	struct window_mode_entry	*wme;
-	struct mouse_event	*m = NULL;
+	struct mouse_event		*m = NULL;
 
 	if (event != NULL)
 		m = &event->m;

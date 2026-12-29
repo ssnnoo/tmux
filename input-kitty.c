@@ -17,9 +17,7 @@
  */
 
 #include <sys/types.h>
-
 #include <string.h>
-
 #include "tmux.h"
 
 /* Track pane keyboard state and encode keys for applications. */
@@ -254,8 +252,8 @@ input_kitty_write_text(struct bufferevent *bev, struct key_event *event)
 {
 	struct kitty_key	*kk;
 	struct utf8_data	 ud;
-	const char	*p, *end;
-	u_int		 number;
+	const char		*p, *end;
+	u_int			 number;
 
 	if (event == NULL || event->buf == NULL || !event->kitty.valid)
 		return (-1);
@@ -286,8 +284,8 @@ input_key_kitty(struct screen *s, struct bufferevent *bev, key_code key,
     struct key_event *event)
 {
 	const struct input_kitty_key	*ikk;
-	struct kitty_key			*kk = NULL;
-	struct utf8_data			 ud;
+	struct kitty_key		*kk = NULL;
+	struct utf8_data		 ud;
 	int				 wc, result;
 	key_code			 modifiers, onlykey;
 	u_int				 flags, number, modifier, shifted = 0;

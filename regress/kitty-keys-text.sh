@@ -22,7 +22,6 @@ import termios
 import time
 from pathlib import Path
 
-
 with tempfile.TemporaryDirectory(prefix="tmux-kitty-text-") as directory:
     root = Path(directory)
     config = root / "conf"
