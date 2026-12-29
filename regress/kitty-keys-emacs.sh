@@ -41,8 +41,10 @@ cat >"$DIR/test.el" <<'EOF'
   (when (terminal-parameter nil 'tty-kitty-kbd-proto)
     ;; Avoid Emacs's fallback from an unbound <tab> to the TAB character.
     (global-set-key [tab] #'ignore)
+
+    ;; Keep the encoded event below 512 bytes so Emacs can buffer split reads.
     (setq count 10
-          long-text (apply #'concat (make-list 64 "漢字é😀")))
+          long-text (apply #'concat (make-list 16 "漢字é😀")))
     (with-temp-file (concat dir "/expected-long") (insert long-text))
     (with-temp-file (concat dir "/frame")
       (insert "\e[0;;"
