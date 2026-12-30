@@ -74,12 +74,25 @@ check_key '\033[57417;5u' 1b5b313b3544
 check_key '\033[57427;5~' 1b5b313b3545
 check_key '\033[57419u' 1b4f41 '\033[?1h'
 
+# Ctrl-Shift-/ is Ctrl-? when the terminal supplies the shifted key.
+check_key '\033[47:63;6u' 7f
+check_key '\033[47:63;6u' 7f '\033[>4;1m'
+
+# Keep shifted punctuation without a control code.
+check_key '\033[51:35;6u' 23
+check_key '\033[44:60;6u' 3c
+check_key '\033[91:123;6u' 7b
+check_key '\033[50:64;6u' 00
+
 # Use the shifted character with modifyOtherKeys, preserving the modifiers.
 $INNER set-option -s extended-keys-format csi-u || exit 1
 check_key '\033[97:65;6u' 1b5b36353b3675 '\033[>4;2m'
 check_key '\033[44:60;6u' 1b5b36303b3675 '\033[>4;2m'
+check_key '\033[97:65;4u' 1b5b36353b3475 '\033[>4;2m'
+check_key '\033[44:60;4u' 1b5b36303b3475 '\033[>4;2m'
 $INNER set-option -s extended-keys-format xterm || exit 1
 check_key '\033[97:65;6u' 1b5b32373b363b36357e '\033[>4;2m'
+check_key '\033[97:65;4u' 1b5b32373b343b36357e '\033[>4;2m'
 
 # Neither legacy encoding can represent Super or Hyper.
 check_key '\033[97;9u\033[97;17u' '' '\033[>4;2m'

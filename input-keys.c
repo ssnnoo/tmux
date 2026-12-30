@@ -441,6 +441,12 @@ input_key_extended(struct bufferevent *bev, key_code key,
 	struct utf8_data ud;
 	int		 wc;
 
+	/* Binding lookup folds Meta-Shift into the shifted character. */
+	if (event != NULL &&
+	    event->kitty.valid &&
+	    (event->kitty.modifiers & KITTY_MOD_SHIFT)) {
+		key |= KEYC_SHIFT;
+	}
 	switch (key & KEYC_MASK_MODIFIERS) {
 	case KEYC_SHIFT:
 		modifier = '2';
@@ -497,12 +503,14 @@ input_key_extended(struct bufferevent *bev, key_code key,
  * emulate quirks of terminals that today can be only found in museums.
  */
 static int
-input_key_vt10x(struct bufferevent *bev, key_code key)
+input_key_vt10x(struct bufferevent *bev, key_code key,
+    struct key_event *event)
 {
 	struct utf8_data	 ud;
 	key_code		 onlykey;
 	const char		*p;
 	int			 meta;
+	u_int			 shifted;
 	static const char	*standard_map[2] = {
 		"1!9(0)=+;:'\",<.>/-8? 2",
 		"119900=+;;'',,..\x1f\x1f\x7f\x7f\0\0",
@@ -534,14 +542,27 @@ input_key_vt10x(struct bufferevent *bev, key_code key)
 	if (onlykey == '\r' || onlykey == '\n' || onlykey == '\t')
 		key &= ~KEYC_CTRL;
 
+	/* Kitty supplies the shifted character separately from the base. */
+	if ((key & KEYC_CTRL) &&
+	    (key & KEYC_SHIFT) &&
+	    event != NULL &&
+	    event->kitty.valid) {
+		shifted = event->kitty.shifted;
+		if (shifted >= 0x20 && shifted <= 0x7e) {
+			onlykey = shifted;
+
+			/* Send punctuation without a control code unchanged. */
+			if ((shifted > ' ' && shifted < '?') ||
+			    (shifted >= '{' && shifted <= '}')) {
+				key = shifted;
+			}
+		}
+	}
+
 	/*
 	 * Convert keys with Ctrl modifier into corresponding C0 control codes,
 	 * with the exception of *some* keys, which are remapped into printable
 	 * ASCII characters.
-	 *
-	 * There is no special handling for Shift modifier, which is pretty
-	 * much redundant anyway, as no terminal will send <base key>|SHIFT,
-	 * but only <shifted key>|SHIFT.
 	 */
 	if (key & KEYC_CTRL) {
 		p = strchr(standard_map[0], onlykey);
@@ -566,7 +587,7 @@ input_key_vt10x(struct bufferevent *bev, key_code key)
 
 /* Pick keys that are reported as vt10x keys in modifyOtherKeys=1 mode. */
 static int
-input_key_mode1(struct bufferevent *bev, key_code key)
+input_key_mode1(key_code key)
 {
 	key_code	 onlykey;
 
@@ -574,7 +595,7 @@ input_key_mode1(struct bufferevent *bev, key_code key)
 
 	/* A regular or shifted key + Meta. */
 	if ((key & (KEYC_CTRL | KEYC_META)) == KEYC_META)
-		return (input_key_vt10x(bev, key));
+		return (1);
 
 	/*
 	 * As per
@@ -587,10 +608,10 @@ input_key_mode1(struct bufferevent *bev, key_code key)
 	     onlykey == '@' ||
 	     onlykey == '^' ||
 	     (onlykey >= '2' && onlykey <= '8') ||
-	     (onlykey >= '@' && onlykey <= '~')))
-		return (input_key_vt10x(bev, key));
-
-	return (-1);
+	     (onlykey >= '@' && onlykey <= '~'))) {
+		return (1);
+	}
+	return (0);
 }
 
 /* Convert extended keypad keys to their ordinary equivalents. */
@@ -754,39 +775,17 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 		log_debug("%s: ignoring key 0x%llx", __func__, key);
 		return (0);
 	}
-	if (s->kitty_keys.flags != 0) {
-		result = input_key_vt10x(bev, key);
+
+	if (s->kitty_keys.flags != 0 || (s->mode & EXTENDED_KEY_MODES) == 0) {
+		result = input_key_vt10x(bev, key, event);
 		return (result);
 	}
 
-	/*
-	 * No builtin key sequence; construct an extended key sequence
-	 * depending on the client mode.
-	 *
-	 * If something invalid reaches here, an invalid output may be
-	 * produced. For example Ctrl-Shift-2 is invalid (as there's
-	 * no way to enter it). The correct form is Ctrl-Shift-@, at
-	 * least in US English keyboard layout.
-	 */
-	switch (s->mode & EXTENDED_KEY_MODES) {
-	case MODE_KEYS_EXTENDED_2:
-		/*
-		 * The simplest mode to handle - *all* modified keys are
-		 * reported in the extended form.
-		 */
-		break;
-	case MODE_KEYS_EXTENDED:
-		/*
-		 * Some keys are still reported in standard mode, to maintain
-		 * compatibility with applications unaware of extended keys.
-		 */
-		if (input_key_mode1(bev, key) != -1)
-			return (0);
-		break;
-	default:
-		/* The standard mode. */
-		result = input_key_vt10x(bev, key);
-		return (result);
+	/* Mode 1 preserves keys with a standard representation. */
+	if ((s->mode & MODE_KEYS_EXTENDED) &&
+	    input_key_mode1(key) &&
+	    input_key_vt10x(bev, key, event) == 0) {
+		return (0);
 	}
 	result = input_key_extended(bev, key, event);
 	return (result);

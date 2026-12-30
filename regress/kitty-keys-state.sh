@@ -84,7 +84,7 @@ check_reply '\033[>1u\033[?1049h\033[>5u\033[>29u\033[?1049l\033[?u\033[?1049h\0
     1b5b3f31751b5b3f3239751b5b3f3575
 
 # Disabling extended keys clears active and saved modes on both screens.
-$TMUX respawn-pane -k "printf '\033[>5u\033[?1049h\033[>9u\033[>29u';
+$TMUX respawn-pane -k "printf '\033[>4;2m\033[>5u\033[?1049h\033[>9u\033[>29u';
     $TMUX wait-for resume; printf '\033[<u\033[?1049l\033]2;done\007';
     sleep 60" || exit 1
 wait_for_output 'Kitty 29' $TMUX display-message -p '#{pane_key_mode}' ||
