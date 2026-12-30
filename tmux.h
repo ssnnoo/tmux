@@ -239,6 +239,11 @@ enum key_code_mouse_location {
 	(((key) & KEYC_MASK_TYPE) == KEYC_SHIFT_TYPE(KEYC_TYPE_UNICODE) && \
 	 ((key) & KEYC_MASK_KEY) > 0x7f)
 
+/* Is this a standalone modifier key? */
+#define KEYC_IS_MODIFIER(key) \
+	(((key) & KEYC_MASK_KEY) >= KEYC_LEFT_SHIFT && \
+	 ((key) & KEYC_MASK_KEY) <= KEYC_ISO_LEVEL5_SHIFT)
+
 /* Is this a user key? */
 #define KEYC_IS_USER(key) \
 	(((key) & KEYC_MASK_TYPE) == KEYC_SHIFT_TYPE(KEYC_TYPE_USER))
@@ -851,10 +856,17 @@ enum tty_code_code {
 #define CURSOR_MODES (MODE_CURSOR|MODE_CURSOR_BLINKING|MODE_CURSOR_VERY_VISIBLE)
 #define EXTENDED_KEY_MODES (MODE_KEYS_EXTENDED|MODE_KEYS_EXTENDED_2)
 
-/* Extended key output formats. */
-#define EXTENDED_KEYS_CSI_U 0
-#define EXTENDED_KEYS_XTERM 1
-#define EXTENDED_KEYS_KITTY 2
+/* Kitty modifier bits before the wire offset is added. */
+#define KITTY_MOD_SHIFT 0x1
+#define KITTY_MOD_ALT 0x2
+#define KITTY_MOD_CTRL 0x4
+#define KITTY_MOD_SUPER 0x8
+#define KITTY_MOD_HYPER 0x10
+#define KITTY_MOD_META 0x20
+#define KITTY_MOD_CAPSLOCK 0x40
+#define KITTY_MOD_NUMLOCK 0x80
+#define KITTY_MOD_LOCKS (KITTY_MOD_CAPSLOCK|KITTY_MOD_NUMLOCK)
+#define KITTY_MOD_TEXT (KITTY_MOD_SHIFT|KITTY_MOD_LOCKS)
 
 /* Supported Kitty keyboard protocol flags. */
 #define KITTY_KEY_DISAMBIGUATE 0x1
@@ -1260,8 +1272,8 @@ enum screen_scroll_type {
 
 /* Keyboard modes owned by one main or alternate screen. */
 struct kitty_key_state {
-	u_int	flags;		/* active enhancements */
-	u_int	nstack;		/* number of saved modes */
+	u_int	flags;
+	u_int	nstack;
 	u_int	stack[KITTY_KEY_STACK_MAX]; /* oldest saved mode first */
 };
 
@@ -1971,14 +1983,14 @@ enum key_event_delivery {
 
 /* Kitty wire values retained for the lifetime of one key event. */
 struct kitty_key {
-	int	 valid;		/* parsed from a Kitty key sequence */
-	u_int	 number;	/* unshifted Unicode or functional key */
-	u_int	 shifted;	/* shifted Unicode key, or zero */
-	u_int	 base;		/* PC-101 layout key, or zero */
+	int	 valid;
+	u_int	 number;
+	u_int	 shifted;
+	u_int	 base;
 	u_int	 modifiers;	/* Kitty modifier bits without the offset */
-	u_int	 first_text;	/* first associated code point, or zero */
+	u_int	 first_text;
 	size_t	 text_offset;	/* offset in key_event.buf */
-	size_t	 text_size;	/* text field bytes, excluding the final byte */
+	size_t	 text_size;
 };
 
 /* Key event. */
@@ -3823,8 +3835,8 @@ int	 input_key_get_mouse(struct screen *, struct mouse_event *, u_int,
 
 /* input-kitty.c */
 void	 input_kitty_reset(struct screen *);
-void	 input_kitty_alternate_on(struct screen *);
-void	 input_kitty_alternate_off(struct screen *);
+void	 input_kitty_swap(struct screen *);
+key_code input_kitty_key(u_int, char);
 void	 input_kitty_set(struct screen *, u_int, enum kitty_key_action);
 void	 input_kitty_push(struct screen *, u_int);
 void	 input_kitty_pop(struct screen *, u_int);

@@ -35,10 +35,10 @@ static const struct input_kitty_key input_kitty_keys[] = {
 	{ KEYC_BSPACE, 127, 'u' },
 	{ KEYC_IC, 2, '~' },
 	{ KEYC_DC, 3, '~' },
-	{ KEYC_LEFT, 1, 'D' },
-	{ KEYC_RIGHT, 1, 'C' },
-	{ KEYC_UP, 1, 'A' },
-	{ KEYC_DOWN, 1, 'B' },
+	{ KEYC_LEFT|KEYC_CURSOR, 1, 'D' },
+	{ KEYC_RIGHT|KEYC_CURSOR, 1, 'C' },
+	{ KEYC_UP|KEYC_CURSOR, 1, 'A' },
+	{ KEYC_DOWN|KEYC_CURSOR, 1, 'B' },
 	{ KEYC_PPAGE, 5, '~' },
 	{ KEYC_NPAGE, 6, '~' },
 	{ KEYC_HOME, 1, 'H' },
@@ -139,31 +139,53 @@ static const struct input_kitty_key input_kitty_keys[] = {
 	{ KEYC_RIGHT_HYPER, 57451, 'u' },
 	{ KEYC_RIGHT_META, 57452, 'u' },
 	{ KEYC_ISO_LEVEL3_SHIFT, 57453, 'u' },
-	{ KEYC_ISO_LEVEL5_SHIFT, 57454, 'u' }
+	{ KEYC_ISO_LEVEL5_SHIFT, 57454, 'u' },
+
+	/* Accept alternate encodings after the preferred ones above. */
+	{ KEYC_HOME, 7, '~' },
+	{ KEYC_END, 8, '~' },
+	{ KEYC_F1, 11, '~' },
+	{ KEYC_F2, 12, '~' },
+	{ KEYC_F4, 14, '~' },
+	{ KEYC_MENU, 29, '~' },
+	{ KEYC_KP_BEGIN|KEYC_KEYPAD, 1, 'E' },
+	{ KEYC_KP_BEGIN|KEYC_KEYPAD, 57427, 'u' }
 };
 
-/* Clear the active screen keyboard mode and saved flags. */
+/* Decode a functional key, leaving ordinary Unicode to the caller. */
+key_code
+input_kitty_key(u_int number, char final)
+{
+	const struct input_kitty_key	*ikk;
+	u_int				 i;
+
+	for (i = 0; i < nitems(input_kitty_keys); i++) {
+		ikk = &input_kitty_keys[i];
+		if (ikk->number == number && ikk->final == final)
+			return (ikk->key);
+	}
+	if (final == 'u')
+		return (KEYC_NONE);
+	return (KEYC_UNKNOWN);
+}
+
+/* Clear both keyboard stacks. */
 void
 input_kitty_reset(struct screen *s)
 {
 	memset(&s->kitty_keys, 0, sizeof s->kitty_keys);
-}
-
-/* Save the main screen keyboard state and start the alternate screen. */
-void
-input_kitty_alternate_on(struct screen *s)
-{
-	memcpy(&s->saved_kitty_keys, &s->kitty_keys,
-	    sizeof s->saved_kitty_keys);
-	input_kitty_reset(s);
-}
-
-/* Restore the main screen keyboard state. */
-void
-input_kitty_alternate_off(struct screen *s)
-{
-	memcpy(&s->kitty_keys, &s->saved_kitty_keys, sizeof s->kitty_keys);
 	memset(&s->saved_kitty_keys, 0, sizeof s->saved_kitty_keys);
+}
+
+/* Exchange the keyboard stacks when switching screens. */
+void
+input_kitty_swap(struct screen *s)
+{
+	struct kitty_key_state	tmp;
+
+	memcpy(&tmp, &s->kitty_keys, sizeof tmp);
+	memcpy(&s->kitty_keys, &s->saved_kitty_keys, sizeof tmp);
+	memcpy(&s->saved_kitty_keys, &tmp, sizeof tmp);
 }
 
 /* Apply a keyboard mode change from the application. */
@@ -219,15 +241,15 @@ input_kitty_modifiers(key_code key)
 	u_int	modifiers = 1;
 
 	if (key & KEYC_SHIFT)
-		modifiers += 1;
+		modifiers += KITTY_MOD_SHIFT;
 	if (key & KEYC_META)
-		modifiers += 2;
+		modifiers += KITTY_MOD_ALT;
 	if (key & KEYC_CTRL)
-		modifiers += 4;
+		modifiers += KITTY_MOD_CTRL;
 	if (key & KEYC_SUPER)
-		modifiers += 8;
+		modifiers += KITTY_MOD_SUPER;
 	if (key & KEYC_HYPER)
-		modifiers += 16;
+		modifiers += KITTY_MOD_HYPER;
 	return (modifiers);
 }
 
@@ -240,7 +262,7 @@ input_kitty_lookup(key_code key)
 
 	lookup = key & (KEYC_MASK_KEY|KEYC_KEYPAD);
 	for (i = 0; i < nitems(input_kitty_keys); i++) {
-		if (input_kitty_keys[i].key == lookup)
+		if ((input_kitty_keys[i].key & ~KEYC_CURSOR) == lookup)
 			return (&input_kitty_keys[i]);
 	}
 	return (NULL);
@@ -258,7 +280,7 @@ input_kitty_write_text(struct bufferevent *bev, struct key_event *event)
 	if (event == NULL || event->buf == NULL || !event->kitty.valid)
 		return (-1);
 	kk = &event->kitty;
-	if (kk->text_size == 0 || (kk->modifiers & ~(1|64|128)) != 0)
+	if (kk->text_size == 0 || (kk->modifiers & ~KITTY_MOD_TEXT))
 		return (-1);
 
 	/* The decoder validated this colon-separated list. */
@@ -294,7 +316,9 @@ input_key_kitty(struct screen *s, struct bufferevent *bev, key_code key,
 	char				 tmp[64], textbuf[16], final = 'u';
 	size_t				 size, text_size = 0;
 
-	flags = s->kitty_keys.flags & KITTY_KEY_SUPPORTED;
+	flags = s->kitty_keys.flags;
+	if (KEYC_IS_MODIFIER(key) && (~flags & KITTY_KEY_REPORT_ALL))
+		return (0);
 	if ((flags & (KITTY_KEY_DISAMBIGUATE|KITTY_KEY_REPORT_ALL)) == 0) {
 		result = input_kitty_write_text(bev, event);
 		return (result);
@@ -340,8 +364,8 @@ input_key_kitty(struct screen *s, struct bufferevent *bev, key_code key,
 		number = kk->number;
 		modifier = kk->modifiers + 1;
 		if (~flags & KITTY_KEY_REPORT_ALL)
-			modifier = (kk->modifiers & ~(64|128)) + 1;
-		if (kk->modifiers & 1)
+			modifier = (kk->modifiers & ~KITTY_MOD_LOCKS) + 1;
+		if (kk->modifiers & KITTY_MOD_SHIFT)
 			shifted = kk->shifted;
 		base = kk->base;
 	} else {

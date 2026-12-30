@@ -156,7 +156,7 @@ check_key 1 S-KPBegin 1b5b35373432373b327e
 check_key 9 KPBegin 1b5b35373432377e
 
 # The modifyOtherKeys output format does not change Kitty encoding.
-for format in csi-u xterm kitty; do
+for format in csi-u xterm; do
 	$TMUX set-option -s extended-keys-format "$format" || exit 1
 	check_key 1 C-a 1b5b39373b3575
 done

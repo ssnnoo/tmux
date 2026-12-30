@@ -67,4 +67,12 @@ $INNER bind-key -n C-y display-menu -T test \
 send_wire '\031\033[57423u\033[57420u\r' || exit 1
 wait_for_output two $INNER show-option -gqv @menu || exit 1
 
+# An unbound modifier must leave the prefix table active.
+$INNER respawn-pane -k "printf '\033[>29u'; sleep 60" || exit 1
+wait_for_output 'Kitty 29' $OUTER display-message -pt: '#{pane_key_mode}' ||
+	exit 1
+$INNER bind-key X set-option -g @prefix yes || exit 1
+send_wire '\033[98;5u\033[57441;2u\033[120:88;2;88u' || exit 1
+wait_for_output yes $INNER show-option -gqv @prefix || exit 1
+
 exit 0

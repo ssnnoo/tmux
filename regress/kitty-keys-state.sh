@@ -79,6 +79,23 @@ check_reply '\033[>1u\033[>8u\033[?1049h\033[>9u\033[?1049l\033[<u\033[?u' \
 check_reply '\033[>1u\033[>5u\033[>9u\033[?1049h\033[>13u\033[>25u\033[>29u\033[<2u\033[?u\033[?1049l\033[<u\033[?u\033[<u\033[?u\033[<u\033[?u' \
     1b5b3f3133751b5b3f35751b5b3f31751b5b3f3075
 
+# Re-entering the alternate screen restores its flags and stack.
+check_reply '\033[>1u\033[?1049h\033[>5u\033[>29u\033[?1049l\033[?u\033[?1049h\033[?u\033[<u\033[?u' \
+    1b5b3f31751b5b3f3239751b5b3f3575
+
+# Disabling extended keys clears active and saved modes on both screens.
+$TMUX respawn-pane -k "printf '\033[>5u\033[?1049h\033[>9u\033[>29u';
+    $TMUX wait-for resume; printf '\033[<u\033[?1049l\033]2;done\007';
+    sleep 60" || exit 1
+wait_for_output 'Kitty 29' $TMUX display-message -p '#{pane_key_mode}' ||
+	exit 1
+$TMUX set-option -s extended-keys off || exit 1
+wait_for_output VT10x $TMUX display-message -p '#{pane_key_mode}' || exit 1
+$TMUX wait-for -S resume || exit 1
+wait_for_output done $TMUX display-message -p '#{pane_title}' || exit 1
+$TMUX set-option -s extended-keys on || exit 1
+wait_for_output VT10x $TMUX display-message -p '#{pane_key_mode}' || exit 1
+
 # RIS clears the current flags and every saved mode on this screen.
 check_reply '\033[>1u\033[>8u\033c\033[<u\033[?u' 1b5b3f3075
 check_reply '\033[>1u\033[>5u\033[>9u\033c\033[<2u\033[?u' 1b5b3f3075

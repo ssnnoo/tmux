@@ -2057,6 +2057,13 @@ try_again:
 		goto out;
 	}
 
+	/* An unbound modifier must not cancel a prefix or repeat. */
+	if (KEYC_IS_MODIFIER(key)) {
+		if (server_client_is_default_key_table(c, table))
+			goto forward_key;
+		goto out;
+	}
+
 	/* No match, try the ANY key, unless this is a mouse move. */
 	if (KEYC_IS_TYPE(key, KEYC_TYPE_MOUSEMOVE))
 		goto forward_key;

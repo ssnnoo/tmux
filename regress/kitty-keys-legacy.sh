@@ -74,4 +74,15 @@ check_key '\033[57417;5u' 1b5b313b3544
 check_key '\033[57427;5~' 1b5b313b3545
 check_key '\033[57419u' 1b4f41 '\033[?1h'
 
+# Use the shifted character with modifyOtherKeys, preserving the modifiers.
+$INNER set-option -s extended-keys-format csi-u || exit 1
+check_key '\033[97:65;6u' 1b5b36353b3675 '\033[>4;2m'
+check_key '\033[44:60;6u' 1b5b36303b3675 '\033[>4;2m'
+$INNER set-option -s extended-keys-format xterm || exit 1
+check_key '\033[97:65;6u' 1b5b32373b363b36357e '\033[>4;2m'
+
+# Neither legacy encoding can represent Super or Hyper.
+check_key '\033[97;9u\033[97;17u' '' '\033[>4;2m'
+check_key '\033[97;9u\033[97;17u' ''
+
 exit 0

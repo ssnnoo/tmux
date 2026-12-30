@@ -441,7 +441,10 @@ static const struct tty_feature tty_feature_utf8 = {
 	0
 };
 
-/* Available terminal features. */
+/*
+ * Append new features at the end. MSG_IDENTIFY_FEATURES sends their
+ * positions as a bitmask between clients and servers of different versions.
+ */
 static const struct tty_feature *const tty_features[] = {
 	&tty_feature_256,
 	&tty_feature_appesc,
@@ -456,7 +459,6 @@ static const struct tty_feature *const tty_features[] = {
 	&tty_feature_ignorefkeys,
 	&tty_feature_imagescroll,
 	&tty_feature_kittygraphics,
-	&tty_feature_kittykeys,
 	&tty_feature_margins,
 	&tty_feature_mouse,
 	&tty_feature_osc7,
@@ -471,7 +473,8 @@ static const struct tty_feature *const tty_features[] = {
 	&tty_feature_sync,
 	&tty_feature_title,
 	&tty_feature_usstyle,
-	&tty_feature_utf8
+	&tty_feature_utf8,
+	&tty_feature_kittykeys
 };
 
 /* Parse features for client. */

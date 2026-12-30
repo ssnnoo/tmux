@@ -434,7 +434,8 @@ input_key_write(const char *from, struct bufferevent *bev, const char *data,
  * possible formats, depending on the configured output mode.
  */
 static int
-input_key_extended(struct bufferevent *bev, key_code key)
+input_key_extended(struct bufferevent *bev, key_code key,
+    struct key_event *event)
 {
 	char		 tmp[64], modifier;
 	struct utf8_data ud;
@@ -466,7 +467,13 @@ input_key_extended(struct bufferevent *bev, key_code key)
 		return (-1);
 	}
 
-	if (KEYC_IS_UNICODE(key)) {
+	/* modifyOtherKeys reports the shifted character itself. */
+	if ((key & KEYC_SHIFT) &&
+	    event != NULL &&
+	    event->kitty.valid &&
+	    event->kitty.shifted != 0) {
+		key = event->kitty.shifted;
+	} else if (KEYC_IS_UNICODE(key)) {
 		utf8_to_data(key & KEYC_MASK_KEY, &ud);
 		if (utf8_towc(&ud, &wc) == UTF8_DONE)
 			key = wc;
@@ -475,10 +482,9 @@ input_key_extended(struct bufferevent *bev, key_code key)
 	} else
 		key &= KEYC_MASK_KEY;
 
-	if (options_get_number(global_options, "extended-keys-format") ==
-	    EXTENDED_KEYS_XTERM) {
+	if (options_get_number(global_options, "extended-keys-format") == 1)
 		xsnprintf(tmp, sizeof tmp, "\033[27;%c;%llu~", modifier, key);
-	} else
+	else
 		xsnprintf(tmp, sizeof tmp, "\033[%llu;%cu", key, modifier);
 
 	input_key_write(__func__, bev, tmp, strlen(tmp));
@@ -655,6 +661,8 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 	}
 	if (input_key_kitty(s, bev, key, event) == 0)
 		return (0);
+	if (key & (KEYC_SUPER|KEYC_HYPER))
+		return (0);
 	key = input_key_keypad_to_standard(key);
 
 	/* Is this backspace? */
@@ -746,8 +754,7 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 		log_debug("%s: ignoring key 0x%llx", __func__, key);
 		return (0);
 	}
-	if ((key & (KEYC_SUPER|KEYC_HYPER)) ||
-	    (s->kitty_keys.flags & KITTY_KEY_SUPPORTED)) {
+	if (s->kitty_keys.flags != 0) {
 		result = input_key_vt10x(bev, key);
 		return (result);
 	}
@@ -767,19 +774,22 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 		 * The simplest mode to handle - *all* modified keys are
 		 * reported in the extended form.
 		 */
-		return (input_key_extended(bev, key));
-        case MODE_KEYS_EXTENDED:
+		break;
+	case MODE_KEYS_EXTENDED:
 		/*
 		 * Some keys are still reported in standard mode, to maintain
 		 * compatibility with applications unaware of extended keys.
 		 */
-		if (input_key_mode1(bev, key) == -1)
-			return (input_key_extended(bev, key));
-		return (0);
+		if (input_key_mode1(bev, key) != -1)
+			return (0);
+		break;
 	default:
 		/* The standard mode. */
-		return (input_key_vt10x(bev, key));
+		result = input_key_vt10x(bev, key);
+		return (result);
 	}
+	result = input_key_extended(bev, key, event);
+	return (result);
 }
 
 /* Get mouse event string. */
