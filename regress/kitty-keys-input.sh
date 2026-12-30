@@ -67,8 +67,8 @@ assert_key 'Escape [97;4u' 'M-A'
 assert_key 'Escape [97;5u' 'C-a'
 assert_key 'Escape [97;6u' 'C-S-a'
 assert_key 'Escape [97;7u' 'C-M-a'
-assert_key 'Escape [97;9u' 's-a'
-assert_key 'Escape [97;17u' 'H-a'
+assert_key 'Escape [97;9u' 'Sp-a'
+assert_key 'Escape [97;17u' 'Hp-a'
 assert_key 'Escape [65;2u' 'A'
 
 # Keys with a dedicated tmux key code.

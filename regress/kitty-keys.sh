@@ -51,7 +51,7 @@ check_output 1b5b39373b3675
 $TMUX respawn-pane -k -t: \
     "stty raw -echo; printf '\033[>1u'; dd bs=1 count=7 2>/dev/null | od -An -v -t x1 >'$OUT'; sleep 5"
 wait_for_mode 'Kitty 1'
-$TMUX send-keys -t: s-a
+$TMUX send-keys -t: Sp-a
 wait_for_capture || exit 1
 check_output 1b5b39373b3975
 
@@ -119,6 +119,10 @@ check_key 1 Enter 0d
 check_key 1 Tab 09
 check_key 1 BSpace 7f
 check_key 1 S-Enter 1b5b31333b3275
+check_key 1 s-Enter 1b5b31333b3275
+check_key 1 sp-a 1b5b39373b3975
+check_key 1 HP-a 1b5b39373b313775
+check_key 1 C-SP-hp-a 1b5b39373b323975
 check_key 1 C-Enter 1b5b31333b3575
 check_key 1 C-S-Enter 1b5b31333b3675
 check_key 1 M-Enter 1b5b31333b3375

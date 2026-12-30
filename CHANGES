@@ -367,7 +367,7 @@ CHANGES FROM 3.7c TO 3.8
   different capabilities may be attached at the same time. Programs inside
   tmux may ask for either the Kitty protocol or modifyOtherKeys and get keys
   in the form they asked for. The Kitty protocol can report the Super and
-  Hyper modifiers (key name prefixes s- and H-). Support the disambiguate,
+  Hyper modifiers (key name prefixes Sp- and Hp-). Support the disambiguate,
   alternate-key, report-all and associated-text enhancements (flags 1, 4, 8
   and 16), retaining the client's keyboard layout and composed text.
 

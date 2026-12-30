@@ -303,7 +303,19 @@ key_string_get_modifiers(const char **string)
 	key_code	modifiers;
 
 	modifiers = 0;
-	while (((*string)[0] != '\0') && (*string)[1] == '-') {
+	while (**string != '\0') {
+		if (strncasecmp(*string, "Sp-", 3) == 0) {
+			modifiers |= KEYC_SUPER;
+			*string += 3;
+			continue;
+		}
+		if (strncasecmp(*string, "Hp-", 3) == 0) {
+			modifiers |= KEYC_HYPER;
+			*string += 3;
+			continue;
+		}
+		if ((*string)[1] != '-')
+			break;
 		switch ((*string)[0]) {
 		case 'C':
 		case 'c':
@@ -314,13 +326,8 @@ key_string_get_modifiers(const char **string)
 			modifiers |= KEYC_META;
 			break;
 		case 'S':
-			modifiers |= KEYC_SHIFT;
-			break;
 		case 's':
-			modifiers |= KEYC_SUPER;
-			break;
-		case 'H':
-			modifiers |= KEYC_HYPER;
+			modifiers |= KEYC_SHIFT;
 			break;
 		default:
 			*string = NULL;
@@ -430,9 +437,9 @@ key_string_lookup_key(key_code key, int with_flags)
 	if (key & KEYC_SHIFT)
 		strlcat(out, "S-", sizeof out);
 	if (key & KEYC_SUPER)
-		strlcat(out, "s-", sizeof out);
+		strlcat(out, "Sp-", sizeof out);
 	if (key & KEYC_HYPER)
-		strlcat(out, "H-", sizeof out);
+		strlcat(out, "Hp-", sizeof out);
 	key &= KEYC_MASK_KEY;
 
 	/* Handle no key. */
