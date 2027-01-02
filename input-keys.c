@@ -704,7 +704,7 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 	if (input_key_kitty(s, bev, key, event) == 0)
 		return (0);
 	if (key & (KEYC_SUPER|KEYC_HYPER))
-		return (0);
+		return (-1);
 
 	/* Modified keypad keys have no application keypad sequence. */
 	newkey = key & KEYC_MASK_KEY;
@@ -811,6 +811,12 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 		input_key_write(__func__, bev, ike->data, strlen(ike->data));
 		return (0);
 	}
+
+	/* Keys without a legacy sequence cannot be sent. */
+	newkey = key & KEYC_MASK_KEY;
+	if ((newkey >= KEYC_F13 && newkey <= KEYC_F35) ||
+	    (newkey >= KEYC_CAPSLOCK && newkey <= KEYC_ISO_LEVEL5_SHIFT))
+		return (-1);
 
 	/* Ignore internal function key codes. */
 	if (KEYC_IS_USER(key) || KEYC_IS_SPECIAL(key) || KEYC_IS_MOUSE(key)) {

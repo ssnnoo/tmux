@@ -177,6 +177,11 @@ check_key '\033[57414u' 1b4f4d '\033='
 check_key S-KPEnter 0d '' named
 check_key C-KP+ 2b '' named
 
+# Key names the pane cannot receive are sent as text, as unknown names are.
+check_key pause 7061757365 '' named
+check_key Hp-a 48702d61 '' named
+check_key LeftShift 4c6566745368696674 '' named
+
 # Meta keypad keys must agree across input sources and pane modes.
 while read -r format mode enter one; do
 	$INNER set-option -s extended-keys-format "$format" || exit 1

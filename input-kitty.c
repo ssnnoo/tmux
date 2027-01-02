@@ -354,7 +354,7 @@ input_key_kitty(struct screen *s, struct bufferevent *bev, key_code key,
 	flags = s->kitty_keys.flags;
 	if (~flags & KITTY_KEY_REPORT_ALL) {
 		if (KEYC_IS_MODIFIER(key))
-			return (0);
+			return (-1);
 
 		/* Prefer supplied text even for keys with keypad codes. */
 		if (input_kitty_write_text(bev, event) == 0)
