@@ -184,6 +184,12 @@ for format in csi-u xterm; do
 	check_key 1 C-a 1b5b39373b3575
 done
 
+# Literal text is sent unchanged, even if it starts with Escape.
+check_output '\033[>8u' 01 8 -l "$(printf '\001')"
+check_output '\033[>1u' 1b5b31333b3275 1 -l "$(printf '\033[13;2u')"
+check_output '\033[>29u' 1b5b31333b3275 29 -l "$(printf '\033[13;2u')"
+check_output '\033[>29u' 61c3a9 29 -l 'aé'
+
 # Only unmodified and shifted text gets an associated text field.
 check_output '\033[>29u' \
     1b5b39373b3b3937751b5b39373a36353b323b3635751b5b39373a36353b3475 29 a A M-A
