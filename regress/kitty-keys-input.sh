@@ -167,6 +167,9 @@ wait_for_output 'Kitty 29' $OUTER display-message -pt: '#{pane_key_mode}' ||
 $INNER bind-key X set-option -g @prefix yes || exit 1
 send_wire '\033[98;5u\033[57441;2u\033[120:88;2;88u' || exit 1
 wait_for_output yes $INNER show-option -gqv @prefix || exit 1
+$INNER set-option -g @prefix no || exit 1
+send_wire '\033[98;5u\033[57358;65u\033[120;65;88u' || exit 1
+wait_for_output yes $INNER show-option -gqv @prefix || exit 1
 
 # Strip only the modifier's own bit before looking up bindings.
 $INNER bind-key -n LeftControl set-option -g @modifier ctrl || exit 1

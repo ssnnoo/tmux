@@ -2057,8 +2057,8 @@ try_again:
 		goto out;
 	}
 
-	/* An unbound modifier must not cancel a prefix or repeat. */
-	if (KEYC_IS_MODIFIER(key)) {
+	/* An unbound modifier or lock must not cancel a prefix or repeat. */
+	if (KEYC_IS_MODIFIER(key) || KEYC_IS_LOCK(key)) {
 		if (server_client_is_default_key_table(c, table))
 			goto forward_key;
 		goto out;

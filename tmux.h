@@ -244,6 +244,11 @@ enum key_code_mouse_location {
 	(((key) & KEYC_MASK_KEY) >= KEYC_LEFT_SHIFT && \
 	 ((key) & KEYC_MASK_KEY) <= KEYC_ISO_LEVEL5_SHIFT)
 
+/* Is this a lock key? */
+#define KEYC_IS_LOCK(key) \
+	(((key) & KEYC_MASK_KEY) >= KEYC_CAPSLOCK && \
+	 ((key) & KEYC_MASK_KEY) <= KEYC_NUMLOCK)
+
 /* Is this a user key? */
 #define KEYC_IS_USER(key) \
 	(((key) & KEYC_MASK_TYPE) == KEYC_SHIFT_TYPE(KEYC_TYPE_USER))
