@@ -351,7 +351,7 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 
 	/* Match shifted text to ordinary bindings, including Meta bindings. */
 	if ((nkey & (KEYC_MASK_MODIFIERS & ~KEYC_META)) == KEYC_SHIFT) {
-		if (text && kk->shifted != 0) {
+		if (text && kk->shifted != 0 && kk->shifted != kk->number) {
 			tty_kitty_unicode(kk->shifted, &shifted);
 			nkey &= ~(KEYC_MASK_KEY|KEYC_SHIFT);
 			nkey |= shifted;
@@ -363,7 +363,10 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 	}
 
 	/* Text also accounts for composition and lock modifiers. */
-	if (text && kk->text_size != 0 && !(modifiers & ~KITTY_MOD_TEXT))
+	if (text &&
+	    kk->text_size != 0 &&
+	    kk->first_text != ' ' &&
+	    !(modifiers & ~KITTY_MOD_TEXT))
 		tty_kitty_unicode(kk->first_text, &nkey);
 
 	if (log_get_level() != 0) {
