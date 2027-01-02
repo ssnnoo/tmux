@@ -135,6 +135,7 @@ check_key '\033[1089::99;5u' 03
 check_key '\033[1093::91;5u' 1b
 check_key '\033[233::50;5u' 00
 check_key '\033[246::59;5u' 3b
+check_key '\033[1089:1057:99;6u' 03
 
 # Non-text keypad keys use their ordinary equivalents outside Kitty mode.
 check_key '\033[57417u' 1b5b44
@@ -210,6 +211,10 @@ $INNER set-option -s extended-keys-format xterm || exit 1
 check_key '\033[51:35;6u' 1b5b32373b363b33357e '\033[>4;1m'
 check_key '\033[97:65;6u' 1b5b32373b363b36357e '\033[>4;2m'
 check_key '\033[97:65;4u' 1b5b32373b343b36357e '\033[>4;2m'
+
+# Control with Shift uses the base layout as Control alone does.
+check_key '\033[1089:1057:99;6u' 03 '\033[>4;1m'
+check_key '\033[1089:1057:99;6u' 1b5b32373b363b36377e '\033[>4;2m'
 
 # Neither legacy encoding can represent Super or Hyper.
 check_key '\033[97;9u\033[97;17u' '' '\033[>4;2m'

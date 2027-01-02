@@ -429,6 +429,17 @@ input_key_write(const char *from, struct bufferevent *bev, const char *data,
 	bufferevent_write(bev, data, size);
 }
 
+/* Get the shifted character, unless Control used the base layout key. */
+static u_int
+input_key_shifted(key_code key, struct key_event *event)
+{
+	if (event == NULL || !event->kitty.valid)
+		return (0);
+	if (event->kitty.number > 0x7f && (key & KEYC_MASK_KEY) <= 0x7f)
+		return (0);
+	return (event->kitty.shifted);
+}
+
 /*
  * Encode and write an extended key escape sequence in one of the two
  * possible formats, depending on the configured output mode.
@@ -474,11 +485,8 @@ input_key_extended(struct bufferevent *bev, key_code key,
 	}
 
 	/* modifyOtherKeys reports the shifted character itself. */
-	if ((key & KEYC_SHIFT) &&
-	    event != NULL &&
-	    event->kitty.valid &&
-	    event->kitty.shifted != 0) {
-		key = event->kitty.shifted;
+	if ((key & KEYC_SHIFT) && input_key_shifted(key, event) != 0) {
+		key = input_key_shifted(key, event);
 	} else if ((key & KEYC_SHIFT) &&
 	    event != NULL &&
 	    event->kitty.valid &&
@@ -530,11 +538,8 @@ input_key_vt10x(struct bufferevent *bev, key_code key,
 	/* Kitty supplies the shifted character separately from the base. */
 	onlykey = key & KEYC_MASK_KEY;
 	shifted = 0;
-	if ((key & KEYC_CTRL) &&
-	    (key & KEYC_SHIFT) &&
-	    event != NULL &&
-	    event->kitty.valid) {
-		shifted = event->kitty.shifted;
+	if ((key & KEYC_CTRL) && (key & KEYC_SHIFT)) {
+		shifted = input_key_shifted(key, event);
 		if (shifted < 0x20 || shifted == 0x7f)
 			shifted = 0;
 	}
@@ -607,11 +612,8 @@ input_key_mode1(key_code key, struct key_event *event)
 		return (KEYC_NONE);
 
 	/* Xterm chooses the encoding using the shifted character. */
-	if ((key & KEYC_SHIFT) &&
-	    event != NULL &&
-	    event->kitty.valid &&
-	    event->kitty.shifted != 0) {
-		onlykey = event->kitty.shifted;
+	if ((key & KEYC_SHIFT) && input_key_shifted(key, event) != 0) {
+		onlykey = input_key_shifted(key, event);
 		if (onlykey == '_' || onlykey >= 0x80)
 			return (KEYC_NONE);
 		key = onlykey|(key & KEYC_MASK_MODIFIERS);
