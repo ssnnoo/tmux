@@ -56,6 +56,9 @@ wait_for_output 'Ext 1' $TMUX display-message -p '#{pane_key_mode}' || exit 1
 $TMUX set-option -s extended-keys on || exit 1
 check_output '\033[>4;2m\033[?u' 1b5b3f3075
 
+# A reply to the query is not itself a query.
+check_output '\033[?5u\033[>1u\033[?u' 1b5b3f3175
+
 # Replace, enable and disable flags without changing saved entries.
 check_output '\033[=1u\033[=8;2u\033[?u\033[=1;3u\033[?u' \
     1b5b3f39751b5b3f3875

@@ -1620,6 +1620,8 @@ input_csi_execute(struct input_ctx *ictx, enum input_csi_type type)
 	case INPUT_CSI_KITTY_QUERY:
 		if (options_get_number(global_options, "extended-keys") == 0)
 			break;
+		if (ictx->param_list_len != 0)
+			break;
 		input_reply(ictx, "\033[?%uu", s->kitty_keys.flags);
 		break;
 	case INPUT_CSI_KITTY_SET:
