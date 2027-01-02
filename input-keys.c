@@ -731,7 +731,8 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 		/* Ctrl-* has no legacy control code. */
 		if (newkey == '*' && (s->mode & EXTENDED_KEY_MODES) == 0)
 			key &= ~KEYC_CTRL;
-	} else if (newkey != KEYC_KP_ENTER)
+	} else if (newkey != KEYC_KP_ENTER ||
+	    ((~s->mode & MODE_KKEYPAD) && event != NULL && event->kitty.valid))
 		key = input_key_keypad_to_standard(key);
 
 	/* Is this backspace? */

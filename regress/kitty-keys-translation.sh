@@ -173,6 +173,7 @@ check_key '\033[57414;2u' 0d
 check_key '\033[57414;5u' 0d
 check_key '\033[57413;5u' 2b
 check_key '\033[57411;5u' 2a
+check_key '\033[57414u' 0d
 check_key '\033[57414u' 1b4f4d '\033='
 check_key S-KPEnter 0d '' named
 check_key C-KP+ 2b '' named
