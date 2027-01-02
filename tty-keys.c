@@ -1139,8 +1139,6 @@ tty_keys_extended_key(struct tty *tty, const char *buf, size_t len,
 	utf8_char	 uc;
 
 	*size = 0;
-	if (tty->flags & TTY_KKBPUSHED)
-		return (-1);
 
 	/* First two bytes are always \033[. */
 	if (buf[0] != '\033')
@@ -1176,6 +1174,9 @@ tty_keys_extended_key(struct tty *tty, const char *buf, size_t len,
 		if (sscanf(tmp, "27;%u;%u", &modifiers, &number) != 2)
 			return (-1);
 	} else {
+		/* Kitty keys are not extended keys. */
+		if (tty->flags & TTY_KKBPUSHED)
+			return (-1);
 		if (sscanf(tmp ,"%u;%u", &number, &modifiers) != 2)
 			return (-1);
 	}

@@ -275,6 +275,10 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 		return (-2);
 	modifiers = mods[0] - 1;
 
+	/* CSI 27;m;n~ is a modifyOtherKeys key. */
+	if (final == '~' && codes[0] == 27)
+		return (-1);
+
 	/* Retain validated text as a span in the key event buffer. */
 	if (p != end) {
 		p++;

@@ -117,6 +117,10 @@ assert_key '97;129u' 'a'
 assert_key '32;2;32u' 'S-Space'
 assert_key '32:32;2;32u' 'S-Space'
 
+# A modifyOtherKeys key sent before the terminal changed mode still works.
+assert_key '27;5;97~' 'C-a'
+assert_key '27;5;13~' 'C-Enter'
+
 # User keys take precedence over Kitty keys.
 $INNER set-option -s 'user-keys[0]' "$(printf '\033[5;30012~')" || exit 1
 assert_key '5;30012~' 'User0'
