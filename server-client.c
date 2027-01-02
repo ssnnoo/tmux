@@ -1810,7 +1810,9 @@ server_client_handle_dead_key(struct window_pane *wp, key_code key)
 	if (wp == NULL ||
 	    (~wp->flags & PANE_EXITED) ||
 	    KEYC_IS_MOUSE(key) ||
-	    KEYC_IS_PASTE(key))
+	    KEYC_IS_PASTE(key) ||
+	    KEYC_IS_MODIFIER(key) ||
+	    KEYC_IS_LOCK(key))
 		return (0);
 	remain_on_exit = options_get_number(wp->options, "remain-on-exit");
 	if (remain_on_exit != 3 && remain_on_exit != 4)
@@ -2205,7 +2207,8 @@ server_client_handle_key0(struct client *c, struct key_event *event,
 	    (key != KEYC_MOUSE || !server_client_is_mouse_move(m))) {
 		if (c->message_ignore_keys)
 			return (0);
-		status_message_clear(c);
+		if (!KEYC_IS_MODIFIER(key) && !KEYC_IS_LOCK(key))
+			status_message_clear(c);
 	}
 
 	/* Close a dead pane waiting for a key. */
