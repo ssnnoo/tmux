@@ -109,6 +109,9 @@ for key in '97;5:0u' '97;5:4u' '55296u' '1114112u' '57364u' '97:55296;2u' \
 	assert_key "${key}\033[98;5u" C-b
 done
 
+# A modifier on its own is not taken as the key by a key prompt.
+assert_key '57442;5u\033[120;5u' 'C-x'
+
 # Lock modifiers do not affect binding names.
 assert_key '97;65u' 'a'
 assert_key '97;129u' 'a'
