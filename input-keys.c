@@ -511,6 +511,23 @@ input_key_extended(struct bufferevent *bev, key_code key,
 	return (0);
 }
 
+/* Get the control code for a character, or -1 if it has none. */
+static int
+input_key_control_code(key_code key)
+{
+	if (key == ' ' || key == '2')
+		return (0);
+	if (key == '/')
+		return (0x1f);
+	if (key >= '3' && key <= '7')
+		return (key - '\030');
+	if (key == '8')
+		return (0x7f);
+	if (key >= '@' && key <= '~')
+		return (key & 0x1f);
+	return (-1);
+}
+
 /*
  * Outputs the key in the "standard" mode. This is by far the most
  * complicated output mode, with a lot of remapping in order to
@@ -526,8 +543,8 @@ input_key_vt10x(struct bufferevent *bev, key_code key,
 	int			 meta;
 	u_int			 shifted;
 	static const char	*standard_map[2] = {
-		"1!9(0)=+;:'\",<.>/-8? 2",
-		"119900=+;;'',,..\x1f\x1f\x7f\x7f\0\0",
+		"1!9(0)=+;:'\",<.>-?",
+		"119900=+;;'',,..\x1f\x7f",
 	};
 
 	log_debug("%s: key in %llx", __func__, key);
@@ -560,7 +577,7 @@ input_key_vt10x(struct bufferevent *bev, key_code key,
 		onlykey = shifted;
 
 		/* Send punctuation without a control code unchanged. */
-		if ((shifted > ' ' && shifted < '?') ||
+		if ((shifted < '?' && input_key_control_code(shifted) == -1) ||
 		    (shifted >= '{' && shifted <= '}')) {
 			key = shifted;
 		}
@@ -582,10 +599,8 @@ input_key_vt10x(struct bufferevent *bev, key_code key,
 		p = strchr(standard_map[0], onlykey);
 		if (p != NULL)
 			key = standard_map[1][p - standard_map[0]];
-		else if (onlykey >= '3' && onlykey <= '7')
-			key = onlykey - '\030';
-		else if (onlykey >= '@' && onlykey <= '~')
-			key = onlykey & 0x1f;
+		else if (input_key_control_code(onlykey) != -1)
+			key = input_key_control_code(onlykey);
 		else if (onlykey == '\033')
 			key = onlykey;
 		else if (onlykey == '\177')
@@ -624,12 +639,8 @@ input_key_mode1(key_code key, struct key_event *event)
 	}
 
 	/* See https://invisible-island.net/xterm/modified-keys-us-pc105.html. */
-	if (onlykey == ' ' ||
-	    onlykey == '/' ||
-	    (onlykey >= '2' && onlykey <= '8') ||
-	    (onlykey >= '@' && onlykey <= '~')) {
+	if (input_key_control_code(onlykey) != -1)
 		return (key);
-	}
 	return (KEYC_NONE);
 }
 
@@ -722,38 +733,18 @@ static key_code
 input_key_control_name(key_code key, struct key_event *event)
 {
 	key_code	onlykey = key & KEYC_MASK_KEY;
+	int		code;
 
 	if (event == NULL || !event->kitty.valid || (~key & KEYC_CTRL))
 		return (key);
 	if (key & KEYC_SHIFT)
 		onlykey = input_key_shifted(key, event);
 
-	switch (onlykey) {
-	case '2':
-	case '@':
-		onlykey = ' ';
-		break;
-	case '4':
-		onlykey = '\\';
-		break;
-	case '5':
-		onlykey = ']';
-		break;
-	case '6':
-		onlykey = '^';
-		break;
-	case '7':
-	case '/':
-		onlykey = '_';
-		break;
-	case '\\':
-	case ']':
-	case '^':
-	case '_':
-		break;
-	default:
+	/* Letters and Escape are bound by their own names. */
+	code = input_key_control_code(onlykey);
+	if (onlykey > '_' || (code != 0 && (code < 0x1c || code > 0x1f)))
 		return (key);
-	}
+	onlykey = (code == 0) ? ' ' : code + '@';
 	return (onlykey|(key & KEYC_MASK_MODIFIERS & ~KEYC_SHIFT));
 }
 

@@ -163,6 +163,10 @@ check_key '\033[44:60;6u' 3c
 check_key '\033[91:123;6u' 7b
 check_key '\033[50:64;6u' 00
 
+# A shifted character with a control code sends the code.
+check_key '\033[55:47;6u' 1f
+check_key '\033[45:54:54;6u' 1e
+
 # Use the shifted character even when it is not ASCII.
 check_key '\033[51:163;6u' c2a3
 check_key '\033[246:214;6u' c396
