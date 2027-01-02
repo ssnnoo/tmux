@@ -1342,8 +1342,7 @@ prompt_key(struct prompt *pr, key_code key, int *redraw)
 	}
 	size = utf8_strlen(pr->buffer);
 
-	key = input_key_keypad_to_standard(key);
-	key &= ~KEYC_MASK_FLAGS;
+	key = input_key_to_standard(key);
 	key = prompt_keypad_key(key);
 
 	if (pr->complete_size != 0) {

@@ -164,18 +164,42 @@ $INNER command-prompt -b -p value 'set-option -g @prompt "%%"' || exit 1
 send_wire 'ab\033[57417uX\033[57414u' || exit 1
 wait_for_output aXb $INNER show-option -gqv @prompt || exit 1
 
+# Shift with Backspace, Space or Enter is the same as without in the prompt.
+$INNER command-prompt -b -p value 'set-option -g @prompt "%%"' || exit 1
+send_wire 'abc\033[127;2u\033[32;2uc\033[13;2u' || exit 1
+wait_for_output 'ab c' $INNER show-option -gqv @prompt || exit 1
+
+# So do Control-M and Control with Enter; Control with Backspace is C-h.
+$INNER command-prompt -b -p value 'set-option -g @prompt "%%"' || exit 1
+send_wire 'xyz\033[109;5u' || exit 1
+wait_for_output xyz $INNER show-option -gqv @prompt || exit 1
+$INNER command-prompt -b -p value 'set-option -g @prompt "%%"' || exit 1
+send_wire 'xyz\033[127;5u\033[13;5u' || exit 1
+wait_for_output xy $INNER show-option -gqv @prompt || exit 1
+
+# Shift with Escape closes the prompt.
+$INNER command-prompt -b -p value 'set-option -g @prompt "%%"' || exit 1
+$INNER set-option -g @layout '' || exit 1
+send_wire 'x\033[27;2u\033[97;5u' || exit 1
+wait_for_output root $INNER show-option -gqv @layout || exit 1
+
 # Keypad Home and Down move the menu selection.
 $INNER bind-key -n C-y display-menu -T test \
     One o 'set-option -g @menu one' \
     Two t 'set-option -g @menu two' || exit 1
 send_wire '\031\033[57423u\033[57420u\033[57414u' || exit 1
 wait_for_output two $INNER show-option -gqv @menu || exit 1
+send_wire '\031\033[13;2u' || exit 1
+wait_for_output one $INNER show-option -gqv @menu || exit 1
 
 # Keypad Down moves the selection in tree mode.
 $INNER new-window -d 'sleep 60' || exit 1
 $INNER choose-tree -w || exit 1
 send_wire '\033[57420u\033[57414u' || exit 1
 wait_for_output 1 $INNER display-message -p '#{window_index}' || exit 1
+$INNER choose-tree -w || exit 1
+send_wire '\033[57419u\033[13;2u' || exit 1
+wait_for_output 0 $INNER display-message -p '#{window_index}' || exit 1
 $INNER select-window -t:0 || exit 1
 $INNER kill-window -t:1 || exit 1
 

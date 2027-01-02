@@ -2474,8 +2474,7 @@ window_pane_key(struct window_pane *wp, struct client *c, struct session *s,
 		if (KEYC_IS_TYPE(key, KEYC_TYPE_MOUSEMOVE))
 			return (0);
 		if (wme->mode->key != NULL && c != NULL) {
-			key = input_key_keypad_to_standard(key);
-			key &= ~KEYC_MASK_FLAGS;
+			key = input_key_to_standard(key);
 			wme->mode->key(wme, c, s, wl, key, m);
 		}
 		return (0);

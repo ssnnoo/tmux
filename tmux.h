@@ -3838,7 +3838,7 @@ void	 input_cancel_requests(struct client *);
 
 /* input-key.c */
 void	 input_key_build(void);
-key_code input_key_keypad_to_standard(key_code);
+key_code input_key_to_standard(key_code);
 void	 input_key_get_names(key_code, struct key_event *, key_code *);
 int	 input_key_pane(struct window_pane *, key_code, struct key_event *);
 int	 input_key(struct screen *, struct bufferevent *, key_code,

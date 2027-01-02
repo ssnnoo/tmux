@@ -634,8 +634,8 @@ input_key_mode1(key_code key, struct key_event *event)
 }
 
 /* Convert extended keypad and function keys to their ordinary equivalents. */
-key_code
-input_key_keypad_to_standard(key_code key)
+static key_code
+input_key_function_to_standard(key_code key)
 {
 	static const struct {
 		key_code	key;
@@ -670,6 +670,35 @@ input_key_keypad_to_standard(key_code key)
 			key |= keys[i].standard;
 			break;
 		}
+	}
+	return (key);
+}
+
+/* Convert a key to the one sent for it by a terminal without extended keys. */
+key_code
+input_key_to_standard(key_code key)
+{
+	key = input_key_function_to_standard(key) & ~KEYC_MASK_FLAGS;
+	switch (key) {
+	case C0_CR|KEYC_SHIFT:
+	case C0_CR|KEYC_CTRL:
+	case C0_CR|KEYC_SHIFT|KEYC_CTRL:
+	case 'm'|KEYC_CTRL:
+		return (C0_CR);
+	case C0_ESC|KEYC_SHIFT:
+	case C0_ESC|KEYC_CTRL:
+	case C0_ESC|KEYC_SHIFT|KEYC_CTRL:
+	case '['|KEYC_CTRL:
+		return (C0_ESC);
+	case C0_HT|KEYC_CTRL:
+	case 'i'|KEYC_CTRL:
+		return (C0_HT);
+	case ' '|KEYC_SHIFT:
+		return (' ');
+	case KEYC_BSPACE|KEYC_SHIFT:
+		return (KEYC_BSPACE);
+	case KEYC_BSPACE|KEYC_CTRL:
+		return ('h'|KEYC_CTRL);
 	}
 	return (key);
 }
@@ -733,7 +762,7 @@ void
 input_key_get_names(key_code key, struct key_event *event, key_code *names)
 {
 	names[0] = key;
-	names[1] = input_key_keypad_to_standard(key) & ~KEYC_MASK_FLAGS;
+	names[1] = input_key_function_to_standard(key) & ~KEYC_MASK_FLAGS;
 	names[2] = input_key_shifted_name(key, event);
 	names[3] = input_key_control_name(key, event);
 }
@@ -799,7 +828,7 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 			key &= ~KEYC_CTRL;
 	} else if (newkey != KEYC_KP_ENTER ||
 	    ((~s->mode & MODE_KKEYPAD) && event != NULL && event->kitty.valid))
-		key = input_key_keypad_to_standard(key);
+		key = input_key_function_to_standard(key);
 
 	/* Is this backspace? */
 	if ((key & KEYC_MASK_KEY) == KEYC_BSPACE) {
