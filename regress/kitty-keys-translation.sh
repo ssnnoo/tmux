@@ -88,6 +88,7 @@ check_kitty()
 	esac
 	client_flags=$((flags | 4))
 	[ $((flags & 9)) -ne 0 ] || client_flags=5
+	[ $((flags & 8)) -eq 0 ] || client_flags=$((client_flags | 16))
 	expected=$(printf "$3$marker" | od -An -v -t x1 | tr -d ' \n')
 	check_translation "$2" "$expected" "\033[>${flags}u" "$4" "$client_flags"
 }

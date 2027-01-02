@@ -209,6 +209,10 @@ tty_update_kitty(struct tty *tty, struct screen *s)
 
 	/* Retain shifted characters even for legacy applications. */
 	flags |= KITTY_KEY_ALTERNATE;
+
+	/* Bindings need the text when all keys are reported as escapes. */
+	if (flags & KITTY_KEY_REPORT_ALL)
+		flags |= KITTY_KEY_TEXT;
 	if ((tty->flags & TTY_KKBPUSHED) == 0) {
 		xsnprintf(buf, sizeof buf, "\033[>%uu", flags);
 		tty_puts(tty, buf);
