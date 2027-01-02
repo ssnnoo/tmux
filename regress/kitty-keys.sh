@@ -178,6 +178,10 @@ check_key 1 KPBegin 1b5b35373432377e
 check_key 1 S-KPBegin 1b5b35373432373b327e
 check_key 9 KPBegin 1b5b35373432377e
 
+# Keypad keys with text are sequences only if all keys are reported.
+check_key 1 KP1 31
+check_key 9 KP1 1b5b353734303075
+
 # The modifyOtherKeys output format does not change Kitty encoding.
 for format in csi-u xterm; do
 	$TMUX set-option -s extended-keys-format "$format" || exit 1

@@ -377,11 +377,18 @@ input_key_kitty(struct screen *s, struct bufferevent *bev, key_code key,
 	    (KEYC_SHIFT|KEYC_META|KEYC_CTRL|KEYC_SUPER|KEYC_HYPER);
 	ikk = input_kitty_lookup(key);
 	if (ikk != NULL) {
-		/* Keep unmodified keys usable after a crash. */
+		/*
+		 * Keep unmodified keys usable after a crash and send keypad
+		 * keys which have text as text.
+		 */
+		onlykey = key & KEYC_MASK_KEY;
 		if ((flags & KITTY_KEY_REPORT_ALL) == 0 &&
 		    modifiers == 0 &&
 		    (ikk->key == C0_CR || ikk->key == C0_HT ||
-		     ikk->key == KEYC_BSPACE)) {
+		     ikk->key == KEYC_BSPACE ||
+		     (onlykey >= KEYC_KP_SLASH &&
+		     onlykey <= KEYC_KP_SEPARATOR &&
+		     onlykey != KEYC_KP_ENTER))) {
 			return (-1);
 		}
 		number = ikk->number;
