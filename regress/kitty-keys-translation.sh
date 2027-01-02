@@ -137,6 +137,10 @@ check_key '\033[233::50;5u' 00
 check_key '\033[246::59;5u' 3b
 check_key '\033[1089:1057:99;6u' 03
 
+# Alt uses it if the key is not Latin.
+check_key '\033[1080::98;3u' 1b62
+check_key '\033[246::59;3u' 1bc3b6
+
 # Control with Backspace and Escape are the legacy control codes.
 check_key '\033[127;5u' 08
 check_key '\033[27;5u' 1b

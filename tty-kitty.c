@@ -325,10 +325,13 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 		return (-2);
 	kk->valid = 1;
 
-	/* Control uses the base layout key if the key is not ASCII. */
+	/*
+	 * Control uses the base layout key if the key is not ASCII. Alt does so
+	 * only if it is not Latin, so accented letters keep their own names.
+	 */
 	if (text &&
-	    (modifiers & KITTY_MOD_CTRL) &&
-	    kk->number > 0x7f &&
+	    (((modifiers & KITTY_MOD_CTRL) && kk->number > 0x7f) ||
+	    ((modifiers & KITTY_MOD_ALT) && kk->number > 0x24f)) &&
 	    kk->base >= ' ' &&
 	    kk->base <= '~') {
 		nkey = kk->base;
