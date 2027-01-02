@@ -157,7 +157,15 @@ wait_for_output typed $INNER show-option -gqv @copy || exit 1
 $INNER set-option -g @copy '' || exit 1
 $INNER send-keys KPRight || exit 1
 wait_for_output typed $INNER show-option -gqv @copy || exit 1
+
+# Shift with Enter matches Enter in a mode or after the prefix.
+$INNER bind-key -Tcopy-mode Enter set-option -ga @copy enter || exit 1
+send_wire '\033[13;2u\033[57414;2u' || exit 1
+wait_for_output typedenterenter $INNER show-option -gqv @copy || exit 1
 $INNER send-keys -X cancel || exit 1
+$INNER bind-key Enter set-option -g @copy prefix || exit 1
+send_wire '\033[98;5u\033[13;2u' || exit 1
+wait_for_output prefix $INNER show-option -gqv @copy || exit 1
 
 # Keypad Left moves the prompt cursor and keypad Enter accepts the input.
 $INNER command-prompt -b -p value 'set-option -g @prompt "%%"' || exit 1

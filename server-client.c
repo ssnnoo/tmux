@@ -1845,7 +1845,7 @@ server_client_key_callback(struct cmdq_item *item, void *data)
 	uint64_t			 flags, prefix_delay;
 	struct cmd_find_state		 fs;
 	key_code			 key0, prefix, prefix2;
-	key_code			 names[INPUT_KEY_NAMES];
+	key_code			 standard, names[INPUT_KEY_NAMES];
 
 	if (ec != NULL)
 		c = ec;
@@ -2000,6 +2000,16 @@ try_again:
 		log_debug("currently repeating");
 
 	bd = key_bindings_get_with_fallback(table, key0, names_event);
+
+	/* Leave a key without a binding in the default table for the pane. */
+	if (bd == NULL &&
+	    names_event != NULL &&
+	    names_event->kitty.valid &&
+	    !server_client_is_default_key_table(c, table)) {
+		standard = input_key_to_standard(key0);
+		if (standard != key0)
+			bd = key_bindings_get(table, standard);
+	}
 
 	/*
 	 * If prefix-timeout is enabled and we're in the prefix table, see if
