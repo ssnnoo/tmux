@@ -229,6 +229,15 @@ $INNER bind-key -n Escape set-option -gF @escapes '#{@escapes}E' || exit 1
 send_wire '\033\033[27u' || exit 1
 wait_for_output EE $INNER show-option -gqv @escapes || exit 1
 
+# A pane prompt reads composed text as the status prompt does.
+$INNER command-prompt -P -b -p value 'set-option -g @prompt "%%"' || exit 1
+wait_for_output 'Kitty 5' $OUTER display-message -pt: '#{pane_key_mode}' ||
+	exit 1
+send_wire 'e\314\201\033[13u' || exit 1
+wait_for_output 'é' $INNER show-option -gqv @prompt || exit 1
+wait_for_output 'Kitty 29' $OUTER display-message -pt: '#{pane_key_mode}' ||
+	exit 1
+
 # Bindings use the text if the pane asks for all keys without the text.
 $INNER respawn-pane -k "printf '\033[>13u'; sleep 60" || exit 1
 wait_for_output 'Kitty 29' $OUTER display-message -pt: '#{pane_key_mode}' ||

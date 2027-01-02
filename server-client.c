@@ -2657,6 +2657,17 @@ server_client_kitty_flags(struct client *c, struct window_pane *wp,
 	if (wp == NULL || s != wp->screen)
 		return (flags);
 
+	/* A pane prompt reads text, like the status prompt. */
+	if ((~wp->flags & PANE_CAPTUREALLKEYS) ||
+	    (wp->flags & PANE_EXITED) ||
+	    !TAILQ_EMPTY(&wp->modes)) {
+		TAILQ_FOREACH(loop, &wp->window->panes, entry) {
+			if (window_pane_has_prompt(loop) &&
+			    window_pane_is_visible(loop))
+				return (0);
+		}
+	}
+
 	if (!window_pane_is_synchronized(wp))
 		return (flags);
 	TAILQ_FOREACH(loop, &wp->window->panes, entry) {
