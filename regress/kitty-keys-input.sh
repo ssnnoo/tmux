@@ -222,6 +222,12 @@ $INNER set-option -g @prefix no || exit 1
 send_wire '\033[98;5u\033[57358;65u\033[120;65;88u' || exit 1
 wait_for_output yes $INNER show-option -gqv @prefix || exit 1
 
+# Control-[ closes a modal pane as Escape does.
+$INNER new-pane -O -D 'sleep 60' || exit 1
+wait_for_output 2 $INNER display-message -p '#{window_panes}' || exit 1
+send_wire '\033[91;5u' || exit 1
+wait_for_output 1 $INNER display-message -p '#{window_panes}' || exit 1
+
 # A modifier or lock does not close a dead pane waiting for a key.
 $INNER set-option -g remain-on-exit key || exit 1
 $INNER split-window "printf '\033[>9u'" || exit 1

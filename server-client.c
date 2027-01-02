@@ -2247,7 +2247,10 @@ server_client_handle_key0(struct client *c, struct key_event *event,
 	    wp != NULL &&
 	    wp == wp->window->modal &&
 	    (wp->flags & PANE_CLOSEONCANCEL) &&
-	    (key == '\033' || key == ('c'|KEYC_CTRL))) {
+	    (key == '\033' ||
+	    key == ('c'|KEYC_CTRL) ||
+	    (event->kitty.valid &&
+	    input_key_to_standard(key) == '\033'))) {
 		server_kill_pane(wp);
 		return (0);
 	}
