@@ -177,6 +177,11 @@ check_key '\033[57414u' 1b4f4d '\033='
 check_key S-KPEnter 0d '' named
 check_key C-KP+ 2b '' named
 
+# Meta is an Escape before the application keypad sequence.
+check_key '\033\033Oq' 1b1b4f71 '\033='
+check_key '\033\033Oq' 1b1b4f71 '\033=\033[>4;1m'
+check_key M-KPEnter 1b1b4f4d '\033=' named
+
 # Key names the pane cannot receive are sent as text, as unknown names are.
 check_key pause 7061757365 '' named
 check_key Hp-a 48702d61 '' named

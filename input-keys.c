@@ -706,9 +706,15 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 	if (key & (KEYC_SUPER|KEYC_HYPER))
 		return (-1);
 
-	/* Modified keypad keys have no application keypad sequence. */
+	/*
+	 * Modified keypad keys have no application keypad sequence, except for
+	 * Meta which adds an Escape. Kitty terminals do not use the sequence.
+	 */
 	newkey = key & KEYC_MASK_KEY;
 	if ((key & KEYC_MASK_MODIFIERS) &&
+	    ((key & KEYC_MASK_MODIFIERS) != KEYC_META ||
+	    (~s->mode & MODE_KKEYPAD) ||
+	    (event != NULL && event->kitty.valid)) &&
 	    newkey >= KEYC_KP_SLASH &&
 	    newkey <= KEYC_KP_PERIOD) {
 		if (newkey == KEYC_KP_ENTER)
