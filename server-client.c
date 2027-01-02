@@ -1924,7 +1924,8 @@ server_client_key_callback(struct cmdq_item *item, void *data)
 	    key != KEYC_FOCUS_IN &&
 	    key != KEYC_FOCUS_OUT &&
 	    (~key & KEYC_SENT) &&
-	    server_client_is_assume_paste(c)) {
+	    server_client_is_assume_paste(c) &&
+	    !event->kitty.valid) {
 		if (wp != NULL &&
 		    (~c->flags & CLIENT_READONLY) &&
 		    event->buf != NULL)
