@@ -186,11 +186,10 @@ tty_keys_kitty_query(struct tty *tty, const char *buf, size_t len,
 	return (0);
 }
 
-/* Match the terminal keyboard mode to the active screen. */
+/* Match the terminal keyboard mode to the flags applications asked for. */
 void
-tty_update_kitty(struct tty *tty, struct screen *s)
+tty_update_kitty(struct tty *tty, u_int flags)
 {
-	u_int	flags;
 	char	buf[32];
 
 	if (options_get_number(global_options, "extended-keys") == 0 ||
@@ -201,14 +200,16 @@ tty_update_kitty(struct tty *tty, struct screen *s)
 		}
 		return;
 	}
-	flags = 0;
-	if (s != NULL)
-		flags = s->kitty_keys.flags & KITTY_KEY_SUPPORTED;
+	flags &= KITTY_KEY_SUPPORTED;
 	if ((flags & (KITTY_KEY_DISAMBIGUATE|KITTY_KEY_REPORT_ALL)) == 0)
 		flags = KITTY_KEY_DISAMBIGUATE;
 
 	/* Retain shifted characters even for legacy applications. */
 	flags |= KITTY_KEY_ALTERNATE;
+
+	/* Bindings need the text when all keys are reported as escapes. */
+	if (flags & KITTY_KEY_REPORT_ALL)
+		flags |= KITTY_KEY_TEXT;
 	if ((tty->flags & TTY_KKBPUSHED) == 0) {
 		xsnprintf(buf, sizeof buf, "\033[>%uu", flags);
 		tty_puts(tty, buf);
@@ -271,6 +272,10 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 		return (-2);
 	modifiers = mods[0] - 1;
 
+	/* CSI 27;m;n~ is a modifyOtherKeys key. */
+	if (final == '~' && codes[0] == 27)
+		return (-1);
+
 	/* Retain validated text as a span in the key event buffer. */
 	if (p != end) {
 		p++;
@@ -320,10 +325,13 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 		return (-2);
 	kk->valid = 1;
 
-	/* Control uses the base layout key if the key is not ASCII. */
+	/*
+	 * Control uses the base layout key if the key is not ASCII. Alt does so
+	 * only if it is not Latin, so accented letters keep their own names.
+	 */
 	if (text &&
-	    (modifiers & KITTY_MOD_CTRL) &&
-	    kk->number > 0x7f &&
+	    (((modifiers & KITTY_MOD_CTRL) && kk->number > 0x7f) ||
+	    ((modifiers & KITTY_MOD_ALT) && kk->number > 0x24f)) &&
 	    kk->base >= ' ' &&
 	    kk->base <= '~') {
 		nkey = kk->base;
@@ -347,7 +355,7 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 
 	/* Match shifted text to ordinary bindings, including Meta bindings. */
 	if ((nkey & (KEYC_MASK_MODIFIERS & ~KEYC_META)) == KEYC_SHIFT) {
-		if (text && kk->shifted != 0) {
+		if (text && kk->shifted != 0 && kk->shifted != kk->number) {
 			tty_kitty_unicode(kk->shifted, &shifted);
 			nkey &= ~(KEYC_MASK_KEY|KEYC_SHIFT);
 			nkey |= shifted;
@@ -359,7 +367,12 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 	}
 
 	/* Text also accounts for composition and lock modifiers. */
-	if (text && kk->text_size != 0 && !(modifiers & ~KITTY_MOD_TEXT))
+	onlykey = nkey & KEYC_MASK_KEY;
+	if ((text ||
+	    (onlykey >= KEYC_KP_SLASH && onlykey <= KEYC_KP_PERIOD)) &&
+	    kk->text_size != 0 &&
+	    kk->first_text != ' ' &&
+	    !(modifiers & ~KITTY_MOD_TEXT))
 		tty_kitty_unicode(kk->first_text, &nkey);
 
 	if (log_get_level() != 0) {

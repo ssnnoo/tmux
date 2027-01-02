@@ -1332,6 +1332,9 @@ prompt_key(struct prompt *pr, key_code key, int *redraw)
 	pr->closed = 0;
 
 	if (pr->flags & PROMPT_KEY) {
+		/* A modifier or lock on its own is not the key wanted. */
+		if (KEYC_IS_MODIFIER(key) || KEYC_IS_LOCK(key))
+			return (PROMPT_KEY_HANDLED);
 		ks = key_string_lookup_key(key, 0);
 		if (!prompt_fire_callback(pr, ks, PROMPT_KEY_CLOSE, NULL))
 			pr->closed = 1;
@@ -1339,8 +1342,7 @@ prompt_key(struct prompt *pr, key_code key, int *redraw)
 	}
 	size = utf8_strlen(pr->buffer);
 
-	key = input_key_keypad_to_standard(key);
-	key &= ~KEYC_MASK_FLAGS;
+	key = input_key_to_standard(key);
 	key = prompt_keypad_key(key);
 
 	if (pr->complete_size != 0) {

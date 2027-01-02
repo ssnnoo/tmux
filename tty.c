@@ -694,7 +694,7 @@ tty_update_features(struct tty *tty)
 		tty_puts(tty, tty_term_string(tty->term, TTYC_DSEKS));
 	} else
 		tty_puts(tty, tty_term_string(tty->term, TTYC_ENEKS));
-	tty_update_kitty(tty, NULL);
+	tty_update_kitty(tty, 0);
 	if (options_get_number(global_options, "focus-events"))
 		tty_puts(tty, tty_term_string(tty->term, TTYC_ENFCS));
 	tty_puts(tty, tty_term_string(tty->term, TTYC_ENESC));
@@ -2239,6 +2239,9 @@ tty_invalidate(struct tty *tty)
 
 		tty->mode = ALL_MODES;
 		tty_update_mode(tty, MODE_CURSOR, NULL);
+
+		/* Send the Kitty keyboard flags again. */
+		tty->kitty_keys = UINT_MAX;
 
 		tty_cursor(tty, 0, 0);
 		tty_region_off(tty);

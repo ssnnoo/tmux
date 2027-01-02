@@ -101,7 +101,8 @@ cmd_send_keys_inject_key(struct cmdq_item *item, struct cmdq_item *after,
 	}
 	table = key_bindings_get_table(wme->mode->key_table(wme), 1);
 
-	bd = key_bindings_get_with_fallback(table, key & ~KEYC_MASK_FLAGS);
+	bd = key_bindings_get_with_fallback(table, key & ~KEYC_MASK_FLAGS,
+	    NULL);
 	if (bd != NULL) {
 		table->references++;
 		after = key_bindings_dispatch(bd, after, tc, NULL, target);
@@ -115,6 +116,7 @@ cmd_send_keys_inject_string(struct cmdq_item *item, struct cmdq_item *after,
     struct args *args, int i)
 {
 	const char		*s = args_string(args, i);
+	struct window_pane	*wp = cmdq_get_target(item)->wp;
 	struct utf8_data	*ud, *loop;
 	utf8_char		 uc;
 	key_code		 key;
@@ -142,6 +144,16 @@ cmd_send_keys_inject_string(struct cmdq_item *item, struct cmdq_item *after,
 		literal = 1;
 	}
 	if (literal) {
+		/* Kitty panes must not get text as keys. */
+		if (!args_has(args, 'K') &&
+		    wp->screen->kitty_keys.flags != 0) {
+			for (; *s != '\0'; s++) {
+				after = cmd_send_keys_inject_key(item, after,
+				    args, KEYC_LITERAL|(u_char)*s);
+			}
+			return (after);
+		}
+
 		ud = utf8_fromcstr(s);
 		for (loop = ud; loop->size != 0; loop++) {
 			if (loop->size == 1 && loop->data[0] <= 0x7f)

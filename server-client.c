@@ -1810,7 +1810,9 @@ server_client_handle_dead_key(struct window_pane *wp, key_code key)
 	if (wp == NULL ||
 	    (~wp->flags & PANE_EXITED) ||
 	    KEYC_IS_MOUSE(key) ||
-	    KEYC_IS_PASTE(key))
+	    KEYC_IS_PASTE(key) ||
+	    KEYC_IS_MODIFIER(key) ||
+	    KEYC_IS_LOCK(key))
 		return (0);
 	remain_on_exit = options_get_number(wp->options, "remain-on-exit");
 	if (remain_on_exit != 3 && remain_on_exit != 4)
@@ -1836,12 +1838,14 @@ server_client_key_callback(struct cmdq_item *item, void *data)
 	struct window_pane		*wp;
 	struct window_mode_entry	*wme;
 	struct timeval			 tv;
-	struct key_table		*table, *first;
+	struct key_table		*table, *first, *root;
 	struct key_binding		*bd;
-	u_int				 repeat;
+	struct key_event		*names_event;
+	u_int				 repeat, i;
 	uint64_t			 flags, prefix_delay;
 	struct cmd_find_state		 fs;
 	key_code			 key0, prefix, prefix2;
+	key_code			 standard, names[INPUT_KEY_NAMES];
 
 	if (ec != NULL)
 		c = ec;
@@ -1922,7 +1926,8 @@ server_client_key_callback(struct cmdq_item *item, void *data)
 	    key != KEYC_FOCUS_IN &&
 	    key != KEYC_FOCUS_OUT &&
 	    (~key & KEYC_SENT) &&
-	    server_client_is_assume_paste(c)) {
+	    server_client_is_assume_paste(c) &&
+	    !event->kitty.valid) {
 		if (wp != NULL &&
 		    (~c->flags & CLIENT_READONLY) &&
 		    event->buf != NULL)
@@ -1962,10 +1967,23 @@ table_changed:
 	 */
 	prefix = (key_code)options_get_number(s->options, "prefix");
 	prefix2 = (key_code)options_get_number(s->options, "prefix2");
+	prefix &= (KEYC_MASK_KEY|KEYC_MASK_MODIFIERS);
+	prefix2 &= (KEYC_MASK_KEY|KEYC_MASK_MODIFIERS);
 	key0 = (key & (KEYC_MASK_KEY|KEYC_MASK_MODIFIERS));
-	if ((key0 == (prefix & (KEYC_MASK_KEY|KEYC_MASK_MODIFIERS)) ||
-	    key0 == (prefix2 & (KEYC_MASK_KEY|KEYC_MASK_MODIFIERS))) &&
-	    strcmp(table->name, "prefix") != 0) {
+
+	/* A binding for the key itself comes before those for other names. */
+	root = key_bindings_get_table(server_client_get_key_table(c), 1);
+	if (key_bindings_get(table, key0) != NULL ||
+	    key_bindings_get(root, key0) != NULL)
+		names_event = NULL;
+	else
+		names_event = event;
+	input_key_get_names(key0, names_event, names);
+	for (i = 0; i < nitems(names); i++) {
+		if (names[i] == prefix || names[i] == prefix2)
+			break;
+	}
+	if (i != nitems(names) && strcmp(table->name, "prefix") != 0) {
 		server_client_set_key_table(c, "prefix");
 		server_status_client(c);
 		goto out;
@@ -1981,7 +1999,17 @@ try_again:
 	if (c->flags & CLIENT_REPEAT)
 		log_debug("currently repeating");
 
-	bd = key_bindings_get_with_fallback(table, key0);
+	bd = key_bindings_get_with_fallback(table, key0, names_event);
+
+	/* Leave a key without a binding in the default table for the pane. */
+	if (bd == NULL &&
+	    names_event != NULL &&
+	    names_event->kitty.valid &&
+	    !server_client_is_default_key_table(c, table)) {
+		standard = input_key_to_standard(key0);
+		if (standard != key0)
+			bd = key_bindings_get(table, standard);
+	}
 
 	/*
 	 * If prefix-timeout is enabled and we're in the prefix table, see if
@@ -2057,8 +2085,8 @@ try_again:
 		goto out;
 	}
 
-	/* An unbound modifier must not cancel a prefix or repeat. */
-	if (KEYC_IS_MODIFIER(key)) {
+	/* An unbound modifier or lock must not cancel a prefix or repeat. */
+	if (KEYC_IS_MODIFIER(key) || KEYC_IS_LOCK(key)) {
 		if (server_client_is_default_key_table(c, table))
 			goto forward_key;
 		goto out;
@@ -2205,7 +2233,8 @@ server_client_handle_key0(struct client *c, struct key_event *event,
 	    (key != KEYC_MOUSE || !server_client_is_mouse_move(m))) {
 		if (c->message_ignore_keys)
 			return (0);
-		status_message_clear(c);
+		if (!KEYC_IS_MODIFIER(key) && !KEYC_IS_LOCK(key))
+			status_message_clear(c);
 	}
 
 	/* Close a dead pane waiting for a key. */
@@ -2218,7 +2247,10 @@ server_client_handle_key0(struct client *c, struct key_event *event,
 	    wp != NULL &&
 	    wp == wp->window->modal &&
 	    (wp->flags & PANE_CLOSEONCANCEL) &&
-	    (key == '\033' || key == ('c'|KEYC_CTRL))) {
+	    (key == '\033' ||
+	    key == ('c'|KEYC_CTRL) ||
+	    (event->kitty.valid &&
+	    input_key_to_standard(key) == '\033'))) {
 		server_kill_pane(wp);
 		return (0);
 	}
@@ -2640,6 +2672,41 @@ server_client_prompt_cursor(struct client *c, struct window_pane *wp, int *mode,
 	return (1);
 }
 
+/* Get the Kitty keyboard flags for the screen and its synchronized panes. */
+static u_int
+server_client_kitty_flags(struct client *c, struct window_pane *wp,
+    struct screen *s)
+{
+	struct window_pane	*loop;
+	u_int			 flags;
+
+	if (s == NULL || (~c->tty.term->flags & TERM_KITTYKEYS))
+		return (0);
+	flags = s->kitty_keys.flags;
+	if (wp == NULL || s != wp->screen)
+		return (flags);
+
+	/* A pane prompt reads text, like the status prompt. */
+	if ((~wp->flags & PANE_CAPTUREALLKEYS) ||
+	    (wp->flags & PANE_EXITED) ||
+	    !TAILQ_EMPTY(&wp->modes)) {
+		TAILQ_FOREACH(loop, &wp->window->panes, entry) {
+			if (window_pane_has_prompt(loop) &&
+			    window_pane_is_visible(loop))
+				return (0);
+		}
+	}
+
+	if (!window_pane_is_synchronized(wp))
+		return (flags);
+	TAILQ_FOREACH(loop, &wp->window->panes, entry) {
+		if ((loop->screen->kitty_keys.flags & ~flags) &&
+		    window_pane_is_synchronized(loop))
+			flags |= loop->screen->kitty_keys.flags;
+	}
+	return (flags);
+}
+
 /*
  * Update cursor position and mode settings. The scroll region and attributes
  * are cleared when idle (waiting for an event) as this is the most likely time
@@ -2682,7 +2749,7 @@ server_client_reset_state(struct client *c)
 		mode = s->mode;
 	log_debug("%s: client %s mode %s", __func__, c->name,
 	    screen_mode_to_string(mode));
-	tty_update_kitty(tty, s);
+	tty_update_kitty(tty, server_client_kitty_flags(c, wp, s));
 
 	/* Reset region and margin. */
 	tty_region_off(tty);

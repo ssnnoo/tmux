@@ -199,20 +199,28 @@ key_bindings_get(struct key_table *table, key_code key)
 	return (RB_FIND(key_bindings, &table->key_bindings, &bd));
 }
 
-/* Find a binding, falling back to the ordinary keypad equivalent. */
+/* Find a binding, falling back to the other names of the key. */
 struct key_binding *
-key_bindings_get_with_fallback(struct key_table *table, key_code key)
+key_bindings_get_with_fallback(struct key_table *table, key_code key,
+    struct key_event *event)
 {
 	struct key_binding	*bd;
-	key_code		 standard;
+	key_code		 names[INPUT_KEY_NAMES];
+	u_int			 i;
 
 	bd = key_bindings_get(table, key);
-	if (bd == NULL) {
-		standard = input_key_keypad_to_standard(key) & ~KEYC_MASK_FLAGS;
-		if (standard != key)
-			bd = key_bindings_get(table, standard);
+	if (bd != NULL)
+		return (bd);
+
+	input_key_get_names(key, event, names);
+	for (i = 1; i < nitems(names); i++) {
+		if (names[i] == key)
+			continue;
+		bd = key_bindings_get(table, names[i]);
+		if (bd != NULL)
+			return (bd);
 	}
-	return (bd);
+	return (NULL);
 }
 
 struct key_binding *

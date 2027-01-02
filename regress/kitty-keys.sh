@@ -56,6 +56,9 @@ wait_for_output 'Ext 1' $TMUX display-message -p '#{pane_key_mode}' || exit 1
 $TMUX set-option -s extended-keys on || exit 1
 check_output '\033[>4;2m\033[?u' 1b5b3f3075
 
+# A reply to the query is not itself a query.
+check_output '\033[?5u\033[>1u\033[?u' 1b5b3f3175
+
 # Replace, enable and disable flags without changing saved entries.
 check_output '\033[=1u\033[=8;2u\033[?u\033[=1;3u\033[?u' \
     1b5b3f39751b5b3f3875
@@ -175,11 +178,21 @@ check_key 1 KPBegin 1b5b35373432377e
 check_key 1 S-KPBegin 1b5b35373432373b327e
 check_key 9 KPBegin 1b5b35373432377e
 
+# Keypad keys with text are sequences only if all keys are reported.
+check_key 1 KP1 31
+check_key 9 KP1 1b5b353734303075
+
 # The modifyOtherKeys output format does not change Kitty encoding.
 for format in csi-u xterm; do
 	$TMUX set-option -s extended-keys-format "$format" || exit 1
 	check_key 1 C-a 1b5b39373b3575
 done
+
+# Literal text is sent unchanged, even if it starts with Escape.
+check_output '\033[>8u' 01 8 -l "$(printf '\001')"
+check_output '\033[>1u' 1b5b31333b3275 1 -l "$(printf '\033[13;2u')"
+check_output '\033[>29u' 1b5b31333b3275 29 -l "$(printf '\033[13;2u')"
+check_output '\033[>29u' 61c3a9 29 -l 'aé'
 
 # Only unmodified and shifted text gets an associated text field.
 check_output '\033[>29u' \

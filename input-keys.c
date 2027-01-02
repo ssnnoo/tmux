@@ -429,6 +429,17 @@ input_key_write(const char *from, struct bufferevent *bev, const char *data,
 	bufferevent_write(bev, data, size);
 }
 
+/* Get the shifted character, unless Control used the base layout key. */
+static u_int
+input_key_shifted(key_code key, struct key_event *event)
+{
+	if (event == NULL || !event->kitty.valid)
+		return (0);
+	if (event->kitty.number > 0x7f && (key & KEYC_MASK_KEY) <= 0x7f)
+		return (0);
+	return (event->kitty.shifted);
+}
+
 /*
  * Encode and write an extended key escape sequence in one of the two
  * possible formats, depending on the configured output mode.
@@ -474,11 +485,8 @@ input_key_extended(struct bufferevent *bev, key_code key,
 	}
 
 	/* modifyOtherKeys reports the shifted character itself. */
-	if ((key & KEYC_SHIFT) &&
-	    event != NULL &&
-	    event->kitty.valid &&
-	    event->kitty.shifted != 0) {
-		key = event->kitty.shifted;
+	if ((key & KEYC_SHIFT) && input_key_shifted(key, event) != 0) {
+		key = input_key_shifted(key, event);
 	} else if ((key & KEYC_SHIFT) &&
 	    event != NULL &&
 	    event->kitty.valid &&
@@ -503,6 +511,23 @@ input_key_extended(struct bufferevent *bev, key_code key,
 	return (0);
 }
 
+/* Get the control code for a character, or -1 if it has none. */
+static int
+input_key_control_code(key_code key)
+{
+	if (key == ' ' || key == '2')
+		return (0);
+	if (key == '/')
+		return (0x1f);
+	if (key >= '3' && key <= '7')
+		return (key - '\030');
+	if (key == '8')
+		return (0x7f);
+	if (key >= '@' && key <= '~')
+		return (key & 0x1f);
+	return (-1);
+}
+
 /*
  * Outputs the key in the "standard" mode. This is by far the most
  * complicated output mode, with a lot of remapping in order to
@@ -518,8 +543,8 @@ input_key_vt10x(struct bufferevent *bev, key_code key,
 	int			 meta;
 	u_int			 shifted;
 	static const char	*standard_map[2] = {
-		"1!9(0)=+;:'\",<.>/-8? 2",
-		"119900=+;;'',,..\x1f\x1f\x7f\x7f\0\0",
+		"1!9(0)=+;:'\",<.>-?",
+		"119900=+;;'',,..\x1f\x7f",
 	};
 
 	log_debug("%s: key in %llx", __func__, key);
@@ -530,11 +555,8 @@ input_key_vt10x(struct bufferevent *bev, key_code key,
 	/* Kitty supplies the shifted character separately from the base. */
 	onlykey = key & KEYC_MASK_KEY;
 	shifted = 0;
-	if ((key & KEYC_CTRL) &&
-	    (key & KEYC_SHIFT) &&
-	    event != NULL &&
-	    event->kitty.valid) {
-		shifted = event->kitty.shifted;
+	if ((key & KEYC_CTRL) && (key & KEYC_SHIFT)) {
+		shifted = input_key_shifted(key, event);
 		if (shifted < 0x20 || shifted == 0x7f)
 			shifted = 0;
 	}
@@ -555,7 +577,7 @@ input_key_vt10x(struct bufferevent *bev, key_code key,
 		onlykey = shifted;
 
 		/* Send punctuation without a control code unchanged. */
-		if ((shifted > ' ' && shifted < '?') ||
+		if ((shifted < '?' && input_key_control_code(shifted) == -1) ||
 		    (shifted >= '{' && shifted <= '}')) {
 			key = shifted;
 		}
@@ -577,10 +599,12 @@ input_key_vt10x(struct bufferevent *bev, key_code key,
 		p = strchr(standard_map[0], onlykey);
 		if (p != NULL)
 			key = standard_map[1][p - standard_map[0]];
-		else if (onlykey >= '3' && onlykey <= '7')
-			key = onlykey - '\030';
-		else if (onlykey >= '@' && onlykey <= '~')
-			key = onlykey & 0x1f;
+		else if (input_key_control_code(onlykey) != -1)
+			key = input_key_control_code(onlykey);
+		else if (onlykey == '\033')
+			key = onlykey;
+		else if (onlykey == '\177')
+			key = '\010';
 		else
 			return (-1);
 	}
@@ -607,29 +631,22 @@ input_key_mode1(key_code key, struct key_event *event)
 		return (KEYC_NONE);
 
 	/* Xterm chooses the encoding using the shifted character. */
-	if ((key & KEYC_SHIFT) &&
-	    event != NULL &&
-	    event->kitty.valid &&
-	    event->kitty.shifted != 0) {
-		onlykey = event->kitty.shifted;
+	if ((key & KEYC_SHIFT) && input_key_shifted(key, event) != 0) {
+		onlykey = input_key_shifted(key, event);
 		if (onlykey == '_' || onlykey >= 0x80)
 			return (KEYC_NONE);
 		key = onlykey|(key & KEYC_MASK_MODIFIERS);
 	}
 
 	/* See https://invisible-island.net/xterm/modified-keys-us-pc105.html. */
-	if (onlykey == ' ' ||
-	    onlykey == '/' ||
-	    (onlykey >= '2' && onlykey <= '8') ||
-	    (onlykey >= '@' && onlykey <= '~')) {
+	if (input_key_control_code(onlykey) != -1)
 		return (key);
-	}
 	return (KEYC_NONE);
 }
 
-/* Convert extended keypad keys to their ordinary equivalents. */
-key_code
-input_key_keypad_to_standard(key_code key)
+/* Convert extended keypad and function keys to their ordinary equivalents. */
+static key_code
+input_key_function_to_standard(key_code key)
 {
 	static const struct {
 		key_code	key;
@@ -654,6 +671,8 @@ input_key_keypad_to_standard(key_code key)
 	onlykey = key & KEYC_MASK_KEY;
 	if (onlykey == KEYC_KP_ENTER)
 		return ((key & ~(KEYC_MASK_KEY|KEYC_KEYPAD))|C0_CR);
+	if (onlykey >= KEYC_F13 && onlykey <= KEYC_F24)
+		return ((key - KEYC_F13 + KEYC_F1)|KEYC_SHIFT);
 	if (onlykey < KEYC_KP_EQUAL || onlykey > KEYC_KP_DC)
 		return (key);
 	for (i = 0; i < nitems(keys); i++) {
@@ -664,6 +683,79 @@ input_key_keypad_to_standard(key_code key)
 		}
 	}
 	return (key);
+}
+
+/* Convert a key to the one sent for it by a terminal without extended keys. */
+key_code
+input_key_to_standard(key_code key)
+{
+	key = input_key_function_to_standard(key) & ~KEYC_MASK_FLAGS;
+	switch (key) {
+	case C0_CR|KEYC_SHIFT:
+	case C0_CR|KEYC_CTRL:
+	case C0_CR|KEYC_SHIFT|KEYC_CTRL:
+	case 'm'|KEYC_CTRL:
+		return (C0_CR);
+	case C0_ESC|KEYC_SHIFT:
+	case C0_ESC|KEYC_CTRL:
+	case C0_ESC|KEYC_SHIFT|KEYC_CTRL:
+	case '['|KEYC_CTRL:
+		return (C0_ESC);
+	case C0_HT|KEYC_CTRL:
+	case 'i'|KEYC_CTRL:
+		return (C0_HT);
+	case ' '|KEYC_SHIFT:
+		return (' ');
+	case KEYC_BSPACE|KEYC_SHIFT:
+		return (KEYC_BSPACE);
+	case KEYC_BSPACE|KEYC_CTRL:
+		return ('h'|KEYC_CTRL);
+	}
+	return (key);
+}
+
+/* Get the key with its shifted character, as modifyOtherKeys reports it. */
+static key_code
+input_key_shifted_name(key_code key, struct key_event *event)
+{
+	u_int	shifted;
+
+	if ((~key & KEYC_CTRL) || (~key & KEYC_SHIFT))
+		return (key);
+	shifted = input_key_shifted(key, event);
+	if (shifted == 0 || shifted > 0x7f)
+		return (key);
+	return (shifted|(key & KEYC_MASK_MODIFIERS));
+}
+
+/* Get the usual name of the control code a Kitty key stands for. */
+static key_code
+input_key_control_name(key_code key, struct key_event *event)
+{
+	key_code	onlykey = key & KEYC_MASK_KEY;
+	int		code;
+
+	if (event == NULL || !event->kitty.valid || (~key & KEYC_CTRL))
+		return (key);
+	if (key & KEYC_SHIFT)
+		onlykey = input_key_shifted(key, event);
+
+	/* Letters and Escape are bound by their own names. */
+	code = input_key_control_code(onlykey);
+	if (onlykey > '_' || (code != 0 && (code < 0x1c || code > 0x1f)))
+		return (key);
+	onlykey = (code == 0) ? ' ' : code + '@';
+	return (onlykey|(key & KEYC_MASK_MODIFIERS & ~KEYC_SHIFT));
+}
+
+/* Get the names a key may be bound by, in the order to try them. */
+void
+input_key_get_names(key_code key, struct key_event *event, key_code *names)
+{
+	names[0] = key;
+	names[1] = input_key_function_to_standard(key) & ~KEYC_MASK_FLAGS;
+	names[2] = input_key_shifted_name(key, event);
+	names[3] = input_key_control_name(key, event);
 }
 
 /* Translate a key code into an output key sequence. */
@@ -698,11 +790,17 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 	if (input_key_kitty(s, bev, key, event) == 0)
 		return (0);
 	if (key & (KEYC_SUPER|KEYC_HYPER))
-		return (0);
+		return (-1);
 
-	/* Modified keypad keys have no application keypad sequence. */
+	/*
+	 * Modified keypad keys have no application keypad sequence, except for
+	 * Meta which adds an Escape. Kitty terminals do not use the sequence.
+	 */
 	newkey = key & KEYC_MASK_KEY;
 	if ((key & KEYC_MASK_MODIFIERS) &&
+	    ((key & KEYC_MASK_MODIFIERS) != KEYC_META ||
+	    (~s->mode & MODE_KKEYPAD) ||
+	    (event != NULL && event->kitty.valid)) &&
 	    newkey >= KEYC_KP_SLASH &&
 	    newkey <= KEYC_KP_PERIOD) {
 		if (newkey == KEYC_KP_ENTER)
@@ -719,8 +817,9 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 		/* Ctrl-* has no legacy control code. */
 		if (newkey == '*' && (s->mode & EXTENDED_KEY_MODES) == 0)
 			key &= ~KEYC_CTRL;
-	} else if (newkey != KEYC_KP_ENTER)
-		key = input_key_keypad_to_standard(key);
+	} else if (newkey != KEYC_KP_ENTER ||
+	    ((~s->mode & MODE_KKEYPAD) && event != NULL && event->kitty.valid))
+		key = input_key_function_to_standard(key);
 
 	/* Is this backspace? */
 	if ((key & KEYC_MASK_KEY) == KEYC_BSPACE) {
@@ -805,6 +904,12 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 		input_key_write(__func__, bev, ike->data, strlen(ike->data));
 		return (0);
 	}
+
+	/* Keys without a legacy sequence cannot be sent. */
+	newkey = key & KEYC_MASK_KEY;
+	if ((newkey >= KEYC_F25 && newkey <= KEYC_F35) ||
+	    (newkey >= KEYC_CAPSLOCK && newkey <= KEYC_ISO_LEVEL5_SHIFT))
+		return (-1);
 
 	/* Ignore internal function key codes. */
 	if (KEYC_IS_USER(key) || KEYC_IS_SPECIAL(key) || KEYC_IS_MOUSE(key)) {

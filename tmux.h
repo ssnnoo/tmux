@@ -244,6 +244,11 @@ enum key_code_mouse_location {
 	(((key) & KEYC_MASK_KEY) >= KEYC_LEFT_SHIFT && \
 	 ((key) & KEYC_MASK_KEY) <= KEYC_ISO_LEVEL5_SHIFT)
 
+/* Is this a lock key? */
+#define KEYC_IS_LOCK(key) \
+	(((key) & KEYC_MASK_KEY) >= KEYC_CAPSLOCK && \
+	 ((key) & KEYC_MASK_KEY) <= KEYC_NUMLOCK)
+
 /* Is this a user key? */
 #define KEYC_IS_USER(key) \
 	(((key) & KEYC_MASK_TYPE) == KEYC_SHIFT_TYPE(KEYC_TYPE_USER))
@@ -1995,6 +2000,9 @@ struct kitty_key {
 	size_t	 text_size;
 };
 
+/* Number of names a key may be bound by. */
+#define INPUT_KEY_NAMES 4
+
 /* Key event. */
 struct key_event {
 	struct client		*client;
@@ -3420,7 +3428,7 @@ int		tty_keys_colours(struct tty *, const char *, size_t, size_t *,
 		     int *, int *);
 
 /* tty-kitty.c */
-void		tty_update_kitty(struct tty *, struct screen *);
+void		tty_update_kitty(struct tty *, u_int);
 int		tty_keys_kitty(struct tty *, const char *, size_t, size_t *,
 		     key_code *, struct kitty_key *);
 int		tty_keys_kitty_query(struct tty *, const char *, size_t,
@@ -3612,7 +3620,7 @@ struct key_table *key_bindings_next_table(struct key_table *);
 void	 key_bindings_unref_table(struct key_table *);
 struct key_binding *key_bindings_get(struct key_table *, key_code);
 struct key_binding *key_bindings_get_with_fallback(struct key_table *,
-	     key_code);
+	     key_code, struct key_event *);
 struct key_binding *key_bindings_get_default(struct key_table *, key_code);
 struct key_binding *key_bindings_first(struct key_table *);
 struct key_binding *key_bindings_next(struct key_table *, struct key_binding *);
@@ -3830,7 +3838,8 @@ void	 input_cancel_requests(struct client *);
 
 /* input-key.c */
 void	 input_key_build(void);
-key_code input_key_keypad_to_standard(key_code);
+key_code input_key_to_standard(key_code);
+void	 input_key_get_names(key_code, struct key_event *, key_code *);
 int	 input_key_pane(struct window_pane *, key_code, struct key_event *);
 int	 input_key(struct screen *, struct bufferevent *, key_code,
 	     struct key_event *);
@@ -4208,6 +4217,7 @@ void		 window_pane_update_prompt(struct window_pane *, const char *,
 enum prompt_key_result window_pane_prompt_key(struct window_pane *,
 		     struct client *, key_code, struct mouse_event *);
 int		 window_pane_is_visible(struct window_pane *);
+int		 window_pane_is_synchronized(struct window_pane *);
 int		 window_pane_update_visible(struct window_pane *);
 int		 window_pane_exited(struct window_pane *);
 u_int		 window_pane_search(struct window_pane *, const char *, int,

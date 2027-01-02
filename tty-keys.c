@@ -679,8 +679,9 @@ static int
 tty_keys_reply(struct tty *tty, const char *buf, size_t len,
     struct tty_key_parse *kp)
 {
-	u_int	i;
-	int	n;
+	struct tty_key	*tk;
+	u_int		 i;
+	int		 n;
 
 	for (i = 0; i < nitems(tty_keys_replies); i++) {
 		n = tty_keys_replies[i].fn(tty, buf, len, &kp->size, 0);
@@ -701,6 +702,13 @@ tty_keys_reply(struct tty *tty, const char *buf, size_t len,
 		return (0);
 	case 1:		/* partial */
 		return (1);
+	}
+
+	/* User keys take precedence over Kitty keys. */
+	if (tty->flags & TTY_KKBPUSHED) {
+		tk = tty_keys_find(tty, buf, len, &kp->size);
+		if (tk != NULL && KEYC_IS_USER(tk->key))
+			return (-1);
 	}
 
 	switch (tty_keys_kitty(tty, buf, len, &kp->size, &kp->key,
@@ -1131,8 +1139,6 @@ tty_keys_extended_key(struct tty *tty, const char *buf, size_t len,
 	utf8_char	 uc;
 
 	*size = 0;
-	if (tty->flags & TTY_KKBPUSHED)
-		return (-1);
 
 	/* First two bytes are always \033[. */
 	if (buf[0] != '\033')
@@ -1168,6 +1174,9 @@ tty_keys_extended_key(struct tty *tty, const char *buf, size_t len,
 		if (sscanf(tmp, "27;%u;%u", &modifiers, &number) != 2)
 			return (-1);
 	} else {
+		/* Kitty keys are not extended keys. */
+		if (tty->flags & TTY_KKBPUSHED)
+			return (-1);
 		if (sscanf(tmp ,"%u;%u", &number, &modifiers) != 2)
 			return (-1);
 	}

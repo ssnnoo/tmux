@@ -88,6 +88,7 @@ check_kitty()
 	esac
 	client_flags=$((flags | 4))
 	[ $((flags & 9)) -ne 0 ] || client_flags=5
+	[ $((flags & 8)) -eq 0 ] || client_flags=$((client_flags | 16))
 	expected=$(printf "$3$marker" | od -An -v -t x1 | tr -d ' \n')
 	check_translation "$2" "$expected" "\033[>${flags}u" "$4" "$client_flags"
 }
@@ -134,6 +135,15 @@ check_key '\033[1089::99;5u' 03
 check_key '\033[1093::91;5u' 1b
 check_key '\033[233::50;5u' 00
 check_key '\033[246::59;5u' 3b
+check_key '\033[1089:1057:99;6u' 03
+
+# Alt uses it if the key is not Latin.
+check_key '\033[1080::98;3u' 1b62
+check_key '\033[246::59;3u' 1bc3b6
+
+# Control with Backspace and Escape are the legacy control codes.
+check_key '\033[127;5u' 08
+check_key '\033[27;5u' 1b
 
 # Non-text keypad keys use their ordinary equivalents outside Kitty mode.
 check_key '\033[57417u' 1b5b44
@@ -157,6 +167,10 @@ check_key '\033[44:60;6u' 3c
 check_key '\033[91:123;6u' 7b
 check_key '\033[50:64;6u' 00
 
+# A shifted character with a control code sends the code.
+check_key '\033[55:47;6u' 1f
+check_key '\033[45:54:54;6u' 1e
+
 # Use the shifted character even when it is not ASCII.
 check_key '\033[51:163;6u' c2a3
 check_key '\033[246:214;6u' c396
@@ -167,9 +181,25 @@ check_key '\033[57414;2u' 0d
 check_key '\033[57414;5u' 0d
 check_key '\033[57413;5u' 2b
 check_key '\033[57411;5u' 2a
+check_key '\033[57414u' 0d
 check_key '\033[57414u' 1b4f4d '\033='
 check_key S-KPEnter 0d '' named
 check_key C-KP+ 2b '' named
+
+# F13 to F24 are Shift with F1 to F12 outside Kitty mode.
+check_key '\033[57376u' 1b5b313b3250
+check_key '\033[57387;5u' 1b5b32343b367e
+check_key F17 1b5b31353b327e '' named
+
+# Meta is an Escape before the application keypad sequence.
+check_key '\033\033Oq' 1b1b4f71 '\033='
+check_key '\033\033Oq' 1b1b4f71 '\033=\033[>4;1m'
+check_key M-KPEnter 1b1b4f4d '\033=' named
+
+# Key names the pane cannot receive are sent as text, as unknown names are.
+check_key pause 7061757365 '' named
+check_key Hp-a 48702d61 '' named
+check_key LeftShift 4c6566745368696674 '' named
 
 # Meta keypad keys must agree across input sources and pane modes.
 while read -r format mode enter one; do
@@ -210,6 +240,10 @@ check_key '\033[51:35;6u' 1b5b32373b363b33357e '\033[>4;1m'
 check_key '\033[97:65;6u' 1b5b32373b363b36357e '\033[>4;2m'
 check_key '\033[97:65;4u' 1b5b32373b343b36357e '\033[>4;2m'
 
+# Control with Shift uses the base layout as Control alone does.
+check_key '\033[1089:1057:99;6u' 03 '\033[>4;1m'
+check_key '\033[1089:1057:99;6u' 1b5b32373b363b36377e '\033[>4;2m'
+
 # Neither legacy encoding can represent Super or Hyper.
 check_key '\033[97;9u\033[97;17u' '' '\033[>4;2m'
 check_key '\033[97;9u\033[97;17u' ''
@@ -243,13 +277,13 @@ wait_for_output "$keys" cat "$DIR/right" || exit 1
 # A legacy pane cannot prevent delivery to its synchronized Kitty peer.
 $INNER respawn-pane -k -t "$left" 'sleep 60' || exit 1
 $INNER select-pane -t "$left" || exit 1
-wait_for_output 'Kitty 5' $OUTER display-message -pt: '#{pane_key_mode}' ||
-	exit 1
 keys=$(printf '\033[127;5u\033[27;5u')
 $INNER respawn-pane -k -t "$right" \
     "stty raw -echo; printf '\033[>1u\033]2;peer\007';
 	cat >'$DIR/peer'" || exit 1
 wait_for_output peer $INNER display-message -pt "$right" '#{pane_title}' ||
+	exit 1
+wait_for_output 'Kitty 5' $OUTER display-message -pt: '#{pane_key_mode}' ||
 	exit 1
 $OUTER send-keys -H $(printf '%s' "$keys" | od -An -v -t x1) || exit 1
 wait_for_output "$keys" cat "$DIR/peer" || exit 1
@@ -257,6 +291,15 @@ wait_for_output "$keys" cat "$DIR/peer" || exit 1
 # Do not retry a synchronized key as literal text after delivery.
 $INNER send-keys C-BSpace C-Escape x || exit 1
 wait_for_output "${keys}${keys}x" cat "$DIR/peer" || exit 1
+
+# The terminal reports what a synchronized peer of a legacy pane asks for.
+keys=$(printf '\033[57441;2u\033[97:65;2;65u')
+$INNER respawn-pane -k -t "$right" \
+    "stty raw -echo; printf '\033[>29u'; cat >'$DIR/peer'" || exit 1
+wait_for_output 'Kitty 29' $OUTER display-message -pt: '#{pane_key_mode}' ||
+	exit 1
+$OUTER send-keys -H $(printf '%s' "$keys" | od -An -v -t x1) || exit 1
+wait_for_output "$keys" cat "$DIR/peer" || exit 1
 
 $INNER kill-pane -t "$right" || exit 1
 
