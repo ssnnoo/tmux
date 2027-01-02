@@ -633,7 +633,7 @@ input_key_mode1(key_code key, struct key_event *event)
 	return (KEYC_NONE);
 }
 
-/* Convert extended keypad keys to their ordinary equivalents. */
+/* Convert extended keypad and function keys to their ordinary equivalents. */
 key_code
 input_key_keypad_to_standard(key_code key)
 {
@@ -660,6 +660,8 @@ input_key_keypad_to_standard(key_code key)
 	onlykey = key & KEYC_MASK_KEY;
 	if (onlykey == KEYC_KP_ENTER)
 		return ((key & ~(KEYC_MASK_KEY|KEYC_KEYPAD))|C0_CR);
+	if (onlykey >= KEYC_F13 && onlykey <= KEYC_F24)
+		return ((key - KEYC_F13 + KEYC_F1)|KEYC_SHIFT);
 	if (onlykey < KEYC_KP_EQUAL || onlykey > KEYC_KP_DC)
 		return (key);
 	for (i = 0; i < nitems(keys); i++) {
@@ -821,7 +823,7 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key,
 
 	/* Keys without a legacy sequence cannot be sent. */
 	newkey = key & KEYC_MASK_KEY;
-	if ((newkey >= KEYC_F13 && newkey <= KEYC_F35) ||
+	if ((newkey >= KEYC_F25 && newkey <= KEYC_F35) ||
 	    (newkey >= KEYC_CAPSLOCK && newkey <= KEYC_ISO_LEVEL5_SHIFT))
 		return (-1);
 

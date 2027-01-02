@@ -223,6 +223,11 @@ $INNER bind-key -n 'M-<' set-option -g @shifted yes || exit 1
 send_wire '\033[44:60;4u' || exit 1
 wait_for_output yes $INNER show-option -gqv @shifted || exit 1
 
+# F13 matches a binding for the key other terminals send for it.
+$INNER bind-key -n S-F1 set-option -g @function yes || exit 1
+send_wire '\033[57376u' || exit 1
+wait_for_output yes $INNER show-option -gqv @function || exit 1
+
 # Preserve an Escape preceding an unmodified Kitty Escape key.
 $INNER set-option -g @escapes '' || exit 1
 $INNER bind-key -n Escape set-option -gF @escapes '#{@escapes}E' || exit 1

@@ -199,7 +199,7 @@ key_bindings_get(struct key_table *table, key_code key)
 	return (RB_FIND(key_bindings, &table->key_bindings, &bd));
 }
 
-/* Find a binding, falling back to the ordinary keypad equivalent. */
+/* Find a binding, falling back to the ordinary equivalent of the key. */
 struct key_binding *
 key_bindings_get_with_fallback(struct key_table *table, key_code key)
 {

@@ -178,6 +178,11 @@ check_key '\033[57414u' 1b4f4d '\033='
 check_key S-KPEnter 0d '' named
 check_key C-KP+ 2b '' named
 
+# F13 to F24 are Shift with F1 to F12 outside Kitty mode.
+check_key '\033[57376u' 1b5b313b3250
+check_key '\033[57387;5u' 1b5b32343b367e
+check_key F17 1b5b31353b327e '' named
+
 # Meta is an Escape before the application keypad sequence.
 check_key '\033\033Oq' 1b1b4f71 '\033='
 check_key '\033\033Oq' 1b1b4f71 '\033=\033[>4;1m'
