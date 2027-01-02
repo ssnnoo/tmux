@@ -113,6 +113,10 @@ done
 assert_key '97;65u' 'a'
 assert_key '97;129u' 'a'
 
+# Keypad keys which produce text match ordinary bindings.
+assert_key '57400;129;49u' '1'
+assert_key '57413;;43u' '+'
+
 # Text does not remove Shift from Space.
 assert_key '32;2;32u' 'S-Space'
 assert_key '32:32;2;32u' 'S-Space'

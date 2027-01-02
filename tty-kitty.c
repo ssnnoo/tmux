@@ -367,7 +367,9 @@ tty_keys_kitty(struct tty *tty, const char *buf, size_t len, size_t *size,
 	}
 
 	/* Text also accounts for composition and lock modifiers. */
-	if (text &&
+	onlykey = nkey & KEYC_MASK_KEY;
+	if ((text ||
+	    (onlykey >= KEYC_KP_SLASH && onlykey <= KEYC_KP_PERIOD)) &&
 	    kk->text_size != 0 &&
 	    kk->first_text != ' ' &&
 	    !(modifiers & ~KITTY_MOD_TEXT))
