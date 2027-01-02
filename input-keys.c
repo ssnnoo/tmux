@@ -674,6 +674,70 @@ input_key_keypad_to_standard(key_code key)
 	return (key);
 }
 
+/* Get the key with its shifted character, as modifyOtherKeys reports it. */
+static key_code
+input_key_shifted_name(key_code key, struct key_event *event)
+{
+	u_int	shifted;
+
+	if ((~key & KEYC_CTRL) || (~key & KEYC_SHIFT))
+		return (key);
+	shifted = input_key_shifted(key, event);
+	if (shifted == 0 || shifted > 0x7f)
+		return (key);
+	return (shifted|(key & KEYC_MASK_MODIFIERS));
+}
+
+/* Get the usual name of the control code a Kitty key stands for. */
+static key_code
+input_key_control_name(key_code key, struct key_event *event)
+{
+	key_code	onlykey = key & KEYC_MASK_KEY;
+
+	if (event == NULL || !event->kitty.valid || (~key & KEYC_CTRL))
+		return (key);
+	if (key & KEYC_SHIFT)
+		onlykey = input_key_shifted(key, event);
+
+	switch (onlykey) {
+	case '2':
+	case '@':
+		onlykey = ' ';
+		break;
+	case '4':
+		onlykey = '\\';
+		break;
+	case '5':
+		onlykey = ']';
+		break;
+	case '6':
+		onlykey = '^';
+		break;
+	case '7':
+	case '/':
+		onlykey = '_';
+		break;
+	case '\\':
+	case ']':
+	case '^':
+	case '_':
+		break;
+	default:
+		return (key);
+	}
+	return (onlykey|(key & KEYC_MASK_MODIFIERS & ~KEYC_SHIFT));
+}
+
+/* Get the names a key may be bound by, in the order to try them. */
+void
+input_key_get_names(key_code key, struct key_event *event, key_code *names)
+{
+	names[0] = key;
+	names[1] = input_key_keypad_to_standard(key) & ~KEYC_MASK_FLAGS;
+	names[2] = input_key_shifted_name(key, event);
+	names[3] = input_key_control_name(key, event);
+}
+
 /* Translate a key code into an output key sequence. */
 int
 input_key(struct screen *s, struct bufferevent *bev, key_code key,

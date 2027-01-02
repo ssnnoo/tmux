@@ -223,6 +223,35 @@ $INNER bind-key -n 'M-<' set-option -g @shifted yes || exit 1
 send_wire '\033[44:60;4u' || exit 1
 wait_for_output yes $INNER show-option -gqv @shifted || exit 1
 
+# A key matches the name of its control code or its modifyOtherKeys name.
+$INNER bind-key Y set-option -gF @names '#{@names}#{prefix}' || exit 1
+while read -r prefix wire; do
+	$INNER set-option -g prefix "$prefix" || exit 1
+	$INNER set-option -g @names '' || exit 1
+	send_wire "${wire}Y" || exit 1
+	wait_for_output "$prefix" $INNER show-option -gqv @names || exit 1
+done <<'EOT'
+C-^ \033[54:94;6u
+C-^ \033[54;5u
+C-_ \033[45:95;6u
+C-_ \033[47;5u
+C-Space \033[50:64;6u
+S-F1 \033[57376u
+Home \033[57423u
+EOT
+$INNER set-option -g prefix C-b || exit 1
+$INNER bind-key -n C-S-T set-option -g @names shifted || exit 1
+send_wire '\033[116:84;6u' || exit 1
+wait_for_output shifted $INNER show-option -gqv @names || exit 1
+
+# A binding for the key itself comes before the prefix by another name.
+$INNER set-option -g prefix C-Space || exit 1
+$INNER bind-key -n C-2 set-option -g @names own || exit 1
+send_wire '\033[50;5u' || exit 1
+wait_for_output own $INNER show-option -gqv @names || exit 1
+$INNER unbind-key -n C-2 || exit 1
+$INNER set-option -g prefix C-b || exit 1
+
 # F13 matches a binding for the key other terminals send for it.
 $INNER bind-key -n S-F1 set-option -g @function yes || exit 1
 send_wire '\033[57376u' || exit 1

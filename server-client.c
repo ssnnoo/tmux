@@ -1838,12 +1838,14 @@ server_client_key_callback(struct cmdq_item *item, void *data)
 	struct window_pane		*wp;
 	struct window_mode_entry	*wme;
 	struct timeval			 tv;
-	struct key_table		*table, *first;
+	struct key_table		*table, *first, *root;
 	struct key_binding		*bd;
-	u_int				 repeat;
+	struct key_event		*names_event;
+	u_int				 repeat, i;
 	uint64_t			 flags, prefix_delay;
 	struct cmd_find_state		 fs;
 	key_code			 key0, prefix, prefix2;
+	key_code			 names[INPUT_KEY_NAMES];
 
 	if (ec != NULL)
 		c = ec;
@@ -1965,10 +1967,23 @@ table_changed:
 	 */
 	prefix = (key_code)options_get_number(s->options, "prefix");
 	prefix2 = (key_code)options_get_number(s->options, "prefix2");
+	prefix &= (KEYC_MASK_KEY|KEYC_MASK_MODIFIERS);
+	prefix2 &= (KEYC_MASK_KEY|KEYC_MASK_MODIFIERS);
 	key0 = (key & (KEYC_MASK_KEY|KEYC_MASK_MODIFIERS));
-	if ((key0 == (prefix & (KEYC_MASK_KEY|KEYC_MASK_MODIFIERS)) ||
-	    key0 == (prefix2 & (KEYC_MASK_KEY|KEYC_MASK_MODIFIERS))) &&
-	    strcmp(table->name, "prefix") != 0) {
+
+	/* A binding for the key itself comes before those for other names. */
+	root = key_bindings_get_table(server_client_get_key_table(c), 1);
+	if (key_bindings_get(table, key0) != NULL ||
+	    key_bindings_get(root, key0) != NULL)
+		names_event = NULL;
+	else
+		names_event = event;
+	input_key_get_names(key0, names_event, names);
+	for (i = 0; i < nitems(names); i++) {
+		if (names[i] == prefix || names[i] == prefix2)
+			break;
+	}
+	if (i != nitems(names) && strcmp(table->name, "prefix") != 0) {
 		server_client_set_key_table(c, "prefix");
 		server_status_client(c);
 		goto out;
@@ -1984,7 +1999,7 @@ try_again:
 	if (c->flags & CLIENT_REPEAT)
 		log_debug("currently repeating");
 
-	bd = key_bindings_get_with_fallback(table, key0);
+	bd = key_bindings_get_with_fallback(table, key0, names_event);
 
 	/*
 	 * If prefix-timeout is enabled and we're in the prefix table, see if

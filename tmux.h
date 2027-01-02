@@ -2000,6 +2000,9 @@ struct kitty_key {
 	size_t	 text_size;
 };
 
+/* Number of names a key may be bound by. */
+#define INPUT_KEY_NAMES 4
+
 /* Key event. */
 struct key_event {
 	struct client		*client;
@@ -3617,7 +3620,7 @@ struct key_table *key_bindings_next_table(struct key_table *);
 void	 key_bindings_unref_table(struct key_table *);
 struct key_binding *key_bindings_get(struct key_table *, key_code);
 struct key_binding *key_bindings_get_with_fallback(struct key_table *,
-	     key_code);
+	     key_code, struct key_event *);
 struct key_binding *key_bindings_get_default(struct key_table *, key_code);
 struct key_binding *key_bindings_first(struct key_table *);
 struct key_binding *key_bindings_next(struct key_table *, struct key_binding *);
@@ -3836,6 +3839,7 @@ void	 input_cancel_requests(struct client *);
 /* input-key.c */
 void	 input_key_build(void);
 key_code input_key_keypad_to_standard(key_code);
+void	 input_key_get_names(key_code, struct key_event *, key_code *);
 int	 input_key_pane(struct window_pane *, key_code, struct key_event *);
 int	 input_key(struct screen *, struct bufferevent *, key_code,
 	     struct key_event *);
