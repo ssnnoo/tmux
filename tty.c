@@ -2240,6 +2240,9 @@ tty_invalidate(struct tty *tty)
 		tty->mode = ALL_MODES;
 		tty_update_mode(tty, MODE_CURSOR, NULL);
 
+		/* Send the Kitty keyboard flags again. */
+		tty->kitty_keys = UINT_MAX;
+
 		tty_cursor(tty, 0, 0);
 		tty_region_off(tty);
 		tty_margin_off(tty);
