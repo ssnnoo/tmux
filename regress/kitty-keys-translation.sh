@@ -253,13 +253,13 @@ wait_for_output "$keys" cat "$DIR/right" || exit 1
 # A legacy pane cannot prevent delivery to its synchronized Kitty peer.
 $INNER respawn-pane -k -t "$left" 'sleep 60' || exit 1
 $INNER select-pane -t "$left" || exit 1
-wait_for_output 'Kitty 5' $OUTER display-message -pt: '#{pane_key_mode}' ||
-	exit 1
 keys=$(printf '\033[127;5u\033[27;5u')
 $INNER respawn-pane -k -t "$right" \
     "stty raw -echo; printf '\033[>1u\033]2;peer\007';
 	cat >'$DIR/peer'" || exit 1
 wait_for_output peer $INNER display-message -pt "$right" '#{pane_title}' ||
+	exit 1
+wait_for_output 'Kitty 5' $OUTER display-message -pt: '#{pane_key_mode}' ||
 	exit 1
 $OUTER send-keys -H $(printf '%s' "$keys" | od -An -v -t x1) || exit 1
 wait_for_output "$keys" cat "$DIR/peer" || exit 1
@@ -267,6 +267,15 @@ wait_for_output "$keys" cat "$DIR/peer" || exit 1
 # Do not retry a synchronized key as literal text after delivery.
 $INNER send-keys C-BSpace C-Escape x || exit 1
 wait_for_output "${keys}${keys}x" cat "$DIR/peer" || exit 1
+
+# The terminal reports what a synchronized peer of a legacy pane asks for.
+keys=$(printf '\033[57441;2u\033[97:65;2;65u')
+$INNER respawn-pane -k -t "$right" \
+    "stty raw -echo; printf '\033[>29u'; cat >'$DIR/peer'" || exit 1
+wait_for_output 'Kitty 29' $OUTER display-message -pt: '#{pane_key_mode}' ||
+	exit 1
+$OUTER send-keys -H $(printf '%s' "$keys" | od -An -v -t x1) || exit 1
+wait_for_output "$keys" cat "$DIR/peer" || exit 1
 
 $INNER kill-pane -t "$right" || exit 1
 

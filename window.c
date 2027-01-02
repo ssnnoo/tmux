@@ -2387,6 +2387,18 @@ window_pane_prompt_key(struct window_pane *wp, struct client *c, key_code key,
 	return (result);
 }
 
+/* Does this pane receive the input of other synchronized panes? */
+int
+window_pane_is_synchronized(struct window_pane *wp)
+{
+	if (!options_get_number(wp->options, "synchronize-panes"))
+		return (0);
+	return (TAILQ_EMPTY(&wp->modes) &&
+	    wp->fd != -1 &&
+	    (~wp->flags & PANE_INPUTOFF) &&
+	    window_pane_is_visible(wp));
+}
+
 static void
 window_pane_copy_paste(struct window_pane *wp, key_code key, char *buf,
     size_t len)
@@ -2395,11 +2407,7 @@ window_pane_copy_paste(struct window_pane *wp, key_code key, char *buf,
 
 	TAILQ_FOREACH(loop, &wp->window->panes, entry) {
 		if (loop != wp &&
-		    TAILQ_EMPTY(&loop->modes) &&
-		    loop->fd != -1 &&
-		    (~loop->flags & PANE_INPUTOFF) &&
-		    window_pane_is_visible(loop) &&
-		    options_get_number(loop->options, "synchronize-panes") &&
+		    window_pane_is_synchronized(loop) &&
 		    (!KEYC_IS_PASTE(key) ||
 		    (loop->screen->mode & MODE_BRACKETPASTE))) {
 			log_debug("%s: %.*s", __func__, (int)len, buf);
@@ -2417,12 +2425,7 @@ window_pane_copy_key(struct window_pane *wp, key_code key,
 	int			 result = -1;
 
 	TAILQ_FOREACH(loop, &wp->window->panes, entry) {
-		if (loop != wp &&
-		    TAILQ_EMPTY(&loop->modes) &&
-		    loop->fd != -1 &&
-		    (~loop->flags & PANE_INPUTOFF) &&
-		    window_pane_is_visible(loop) &&
-		    options_get_number(loop->options, "synchronize-panes")) {
+		if (loop != wp && window_pane_is_synchronized(loop)) {
 			if (input_key_pane(loop, key, event) == 0)
 				result = 0;
 		}

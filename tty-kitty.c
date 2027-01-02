@@ -186,11 +186,10 @@ tty_keys_kitty_query(struct tty *tty, const char *buf, size_t len,
 	return (0);
 }
 
-/* Match the terminal keyboard mode to the active screen. */
+/* Match the terminal keyboard mode to the flags applications asked for. */
 void
-tty_update_kitty(struct tty *tty, struct screen *s)
+tty_update_kitty(struct tty *tty, u_int flags)
 {
-	u_int	flags;
 	char	buf[32];
 
 	if (options_get_number(global_options, "extended-keys") == 0 ||
@@ -201,9 +200,7 @@ tty_update_kitty(struct tty *tty, struct screen *s)
 		}
 		return;
 	}
-	flags = 0;
-	if (s != NULL)
-		flags = s->kitty_keys.flags & KITTY_KEY_SUPPORTED;
+	flags &= KITTY_KEY_SUPPORTED;
 	if ((flags & (KITTY_KEY_DISAMBIGUATE|KITTY_KEY_REPORT_ALL)) == 0)
 		flags = KITTY_KEY_DISAMBIGUATE;
 

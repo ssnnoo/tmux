@@ -3425,7 +3425,7 @@ int		tty_keys_colours(struct tty *, const char *, size_t, size_t *,
 		     int *, int *);
 
 /* tty-kitty.c */
-void		tty_update_kitty(struct tty *, struct screen *);
+void		tty_update_kitty(struct tty *, u_int);
 int		tty_keys_kitty(struct tty *, const char *, size_t, size_t *,
 		     key_code *, struct kitty_key *);
 int		tty_keys_kitty_query(struct tty *, const char *, size_t,
@@ -4213,6 +4213,7 @@ void		 window_pane_update_prompt(struct window_pane *, const char *,
 enum prompt_key_result window_pane_prompt_key(struct window_pane *,
 		     struct client *, key_code, struct mouse_event *);
 int		 window_pane_is_visible(struct window_pane *);
+int		 window_pane_is_synchronized(struct window_pane *);
 int		 window_pane_update_visible(struct window_pane *);
 int		 window_pane_exited(struct window_pane *);
 u_int		 window_pane_search(struct window_pane *, const char *, int,

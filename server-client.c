@@ -2643,6 +2643,30 @@ server_client_prompt_cursor(struct client *c, struct window_pane *wp, int *mode,
 	return (1);
 }
 
+/* Get the Kitty keyboard flags for the screen and its synchronized panes. */
+static u_int
+server_client_kitty_flags(struct client *c, struct window_pane *wp,
+    struct screen *s)
+{
+	struct window_pane	*loop;
+	u_int			 flags;
+
+	if (s == NULL || (~c->tty.term->flags & TERM_KITTYKEYS))
+		return (0);
+	flags = s->kitty_keys.flags;
+	if (wp == NULL || s != wp->screen)
+		return (flags);
+
+	if (!window_pane_is_synchronized(wp))
+		return (flags);
+	TAILQ_FOREACH(loop, &wp->window->panes, entry) {
+		if ((loop->screen->kitty_keys.flags & ~flags) &&
+		    window_pane_is_synchronized(loop))
+			flags |= loop->screen->kitty_keys.flags;
+	}
+	return (flags);
+}
+
 /*
  * Update cursor position and mode settings. The scroll region and attributes
  * are cleared when idle (waiting for an event) as this is the most likely time
@@ -2685,7 +2709,7 @@ server_client_reset_state(struct client *c)
 		mode = s->mode;
 	log_debug("%s: client %s mode %s", __func__, c->name,
 	    screen_mode_to_string(mode));
-	tty_update_kitty(tty, s);
+	tty_update_kitty(tty, server_client_kitty_flags(c, wp, s));
 
 	/* Reset region and margin. */
 	tty_region_off(tty);
