@@ -137,6 +137,10 @@ check_key '\033[233::50;5u' 00
 check_key '\033[246::59;5u' 3b
 check_key '\033[1089:1057:99;6u' 03
 
+# Control with Backspace and Escape are the legacy control codes.
+check_key '\033[127;5u' 08
+check_key '\033[27;5u' 1b
+
 # Non-text keypad keys use their ordinary equivalents outside Kitty mode.
 check_key '\033[57417u' 1b5b44
 check_key '\033[57419u' 1b5b41

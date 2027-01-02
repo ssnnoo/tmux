@@ -586,6 +586,10 @@ input_key_vt10x(struct bufferevent *bev, key_code key,
 			key = onlykey - '\030';
 		else if (onlykey >= '@' && onlykey <= '~')
 			key = onlykey & 0x1f;
+		else if (onlykey == '\033')
+			key = onlykey;
+		else if (onlykey == '\177')
+			key = '\010';
 		else
 			return (-1);
 	}
